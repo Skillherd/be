@@ -47,3 +47,5 @@ out/
 ### Logs ###
 *.log
 logs/
+
+AGENTS.md
