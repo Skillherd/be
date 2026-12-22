@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:skillherd-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: test-client
+            client-secret: test-client-secret
+            redirect-uri: http://localhost/login/oauth2/code/github
+
+app:
+  jwt:
+    # This deterministic key is only used by tests.
+    secret: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+    issuer: skillherd-test
+    access-token-expiration: 30m
+  cors:
+    allowed-origins: http://localhost:5173
