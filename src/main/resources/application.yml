@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: skillherd-be
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: ${GITHUB_CLIENT_ID}
+            client-secret: ${GITHUB_CLIENT_SECRET}
+            client-authentication-method: client_secret_post
+            authorization-grant-type: authorization_code
+            redirect-uri: ${GITHUB_REDIRECT_URI}
+            # GitHub App permissions are configured on GitHub, not via OAuth App scopes.
+            scope:
+              - offline_access
+        provider:
+          github:
+            user-name-attribute: id
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        http-only: true
+        same-site: lax
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:skillherd}
+    access-token-expiration: ${JWT_ACCESS_TOKEN_EXPIRATION:30m}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+springdoc:
+  packages-to-scan: com.skillherdbe
+  swagger-ui:
+    disable-swagger-default-url: true
+    persist-authorization: false
