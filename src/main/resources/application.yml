@@ -27,6 +27,9 @@ spring:
           github:
             user-name-attribute: id
 
+github-app:
+  private-key-path: ${GITHUB_APP_PRIVATE_KEY_PATH:}
+
 server:
   port: ${SERVER_PORT:8080}
   servlet:

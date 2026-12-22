@@ -46,8 +46,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll() // 서버가 오류를 처리하기 위해 내부적으로 실행하는 Error 디스패치 허용
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // 모든 경로 OPTIONS 요청 허용. CORS 사전 요청 처리를 위한 설정
-                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
-                                "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
+                        .requestMatchers(
+                                // Swagger 경로
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/v3/api-docs.yaml",
+                                // Github OAuth 인증 시작, 콜백 경로
+                                "/api/v1/auth/github",
+                                "/api/v1/auth/github/callback").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
