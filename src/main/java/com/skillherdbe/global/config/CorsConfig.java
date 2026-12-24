@@ -13,7 +13,7 @@ public class CorsConfig {
 
     @Bean
     public UrlBasedCorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origins:}") String allowedOrigins
+            @Value("${app.cors.allowed-origins}") String allowedOrigins
     ) {
         List<String> origins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
