@@ -97,13 +97,15 @@ public class GithubOAuthService {
 
         /*
          * 3. 로그인 코드 발급 및 프론트엔드 이동 주소 생성
-         * 회원 ID와 교환 코드를 콜백을 검증한 세션에 저장하고, 완료 주소에 loginCode를 포함한다.
+         * 세션 ID를 갱신하고, 회원 ID와 교환 코드를 콜백을 검증한 세션에 저장한다.
+         * 브라우저가 이동할 완료 주소에 loginCode를 포함한다.
          */
         String loginCode = loginCodeGenerator.generate();
         URI redirectUri = UriComponentsBuilder.fromUri(properties.successRedirectUri())
                 .replaceQueryParam("loginCode", loginCode)
                 .build(true)
                 .toUri();
+        request.changeSessionId();
         loginCodeStore.save(session, loginCode, memberId);
 
         log.info("[GithubOAuthService] GitHub 인증 결과 처리 | complete() - END");

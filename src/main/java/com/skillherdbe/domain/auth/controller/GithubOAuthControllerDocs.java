@@ -67,6 +67,7 @@ public interface GithubOAuthControllerDocs {
             ### 6. Response Header
             Location에 loginCode 쿼리가 포함된 프론트엔드 완료 주소를 반환합니다.
             교환 코드와 회원 ID는 콜백 검증에 사용한 세션에 저장하며, 코드 유효기간은 60초입니다.
+            Set-Cookie로 JSESSIONID를 갱신하고 교환 요청에 사용할 XSRF-TOKEN을 발급합니다.
             ### 7. Response Body
             성공 응답의 본문은 없습니다. 오류 응답은 status, code, message를 반환합니다.
             """, parameters = {
