@@ -5,16 +5,21 @@ import com.skillherdbe.global.exception.CustomException;
 import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.WebUtils;
 
 @Component
+@RequiredArgsConstructor
 public class LoginCodeStore {
 
     private static final String SESSION_ATTRIBUTE = LoginCodeStore.class.getName() + ".PENDING";
     private static final Duration LOGIN_CODE_TTL = Duration.ofSeconds(60);
+
+    private final Clock authClock;
 
     /**
      * 로그인한 브라우저의 세션에 가장 최근 교환 코드와 회원 ID를 보관한다.
@@ -25,7 +30,7 @@ public class LoginCodeStore {
      */
     public void save(HttpSession session, String loginCode, Long memberId) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            PendingLoginCode pending = new PendingLoginCode(loginCode, memberId, Instant.now().plus(LOGIN_CODE_TTL));
+            PendingLoginCode pending = new PendingLoginCode(loginCode, memberId, authClock.instant().plus(LOGIN_CODE_TTL));
             session.setAttribute(SESSION_ATTRIBUTE, pending);
         }
     }
@@ -48,7 +53,7 @@ public class LoginCodeStore {
                 if (pending == null) {
                     throw new CustomException(CommonErrorCode.INVALID_REQUEST);
                 }
-                if (!pending.expiresAt().isAfter(Instant.now())) {
+                if (!pending.expiresAt().isAfter(authClock.instant())) {
                     session.removeAttribute(SESSION_ATTRIBUTE);
                     throw new CustomException(CommonErrorCode.INVALID_REQUEST);
                 }

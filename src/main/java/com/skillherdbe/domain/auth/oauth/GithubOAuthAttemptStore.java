@@ -4,6 +4,7 @@ import com.skillherdbe.domain.auth.config.GithubOAuthProperties;
 import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import jakarta.servlet.http.HttpSession;
+import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
@@ -23,11 +24,12 @@ public class GithubOAuthAttemptStore {
     private static final String SESSION_ATTRIBUTE = GithubOAuthAttemptStore.class.getName() + ".ATTEMPT";
 
     private final GithubOAuthProperties properties;
+    private final Clock authClock;
 
     public void save(HttpSession session, OAuth2AuthorizationRequest authorizationRequest) {
         synchronized (WebUtils.getSessionMutex(session)) {
             session.setAttribute(SESSION_ATTRIBUTE,
-                    new LoginAttempt(authorizationRequest, Instant.now().plus(properties.attemptTtl())));
+                    new LoginAttempt(authorizationRequest, authClock.instant().plus(properties.attemptTtl())));
         }
     }
 
@@ -41,7 +43,7 @@ public class GithubOAuthAttemptStore {
             if (attempt == null) {
                 throw new CustomException(CommonErrorCode.INVALID_REQUEST);
             }
-            if (!attempt.expiresAt().isAfter(Instant.now())) {
+            if (!attempt.expiresAt().isAfter(authClock.instant())) {
                 session.removeAttribute(SESSION_ATTRIBUTE);
                 throw new CustomException(CommonErrorCode.INVALID_REQUEST);
             }

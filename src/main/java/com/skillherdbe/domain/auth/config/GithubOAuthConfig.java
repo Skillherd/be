@@ -3,6 +3,7 @@ package com.skillherdbe.domain.auth.config;
 import com.skillherdbe.domain.auth.oauth.GithubOAuthClient;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Set;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -23,6 +24,11 @@ import org.springframework.web.util.HttpSessionMutexListener;
 public class GithubOAuthConfig {
 
     public static final String GITHUB_REGISTRATION_ID = "github";
+
+    @Bean
+    public Clock authClock() {
+        return Clock.systemUTC();
+    }
 
     @Bean
     public DefaultOAuth2AuthorizationRequestResolver githubAuthorizationRequestResolver(
