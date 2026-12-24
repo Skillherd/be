@@ -14,7 +14,7 @@ server:
   servlet:
     session:
       cookie:
-        secure: ${SESSION_COOKIE_SECURE:true}
+        secure: ${SESSION_COOKIE_SECURE:true} # 브라우저가 HTTPS 요청에만 세션 쿠키를 보내게 하는 설정
 
 app:
   cors:
