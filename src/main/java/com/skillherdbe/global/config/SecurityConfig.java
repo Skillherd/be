@@ -52,8 +52,9 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs",
                                 "/v3/api-docs/**",
-                                "/v3/api-docs.yaml",
-                                // Github OAuth 인증 시작, 콜백 경로
+                                "/v3/api-docs.yaml").permitAll()
+                        // GitHub OAuth 인증 시작과 콜백은 브라우저의 GET 이동으로 처리한다.
+                        .requestMatchers(HttpMethod.GET,
                                 "/api/v1/auth/github",
                                 "/api/v1/auth/github/callback").permitAll()
                         .anyRequest().authenticated())

@@ -20,9 +20,6 @@ spring:
             client-authentication-method: client_secret_post
             authorization-grant-type: authorization_code
             redirect-uri: ${GITHUB_REDIRECT_URI}
-            # GitHub App permissions are configured on GitHub, not via OAuth App scopes.
-            scope:
-              - offline_access
         provider:
           github:
             user-name-attribute: id
@@ -35,11 +32,16 @@ server:
   servlet:
     session:
       timeout: ${SESSION_TIMEOUT:30m}
+      tracking-modes: cookie
       cookie:
-        http-only: true
+        http-only: true # JavaScript가 쿠키 값을 직접 읽는 것을 막는 설정
         same-site: lax
 
 app:
+  auth:
+    github:
+      success-redirect-uri: ${GITHUB_LOGIN_SUCCESS_URI}
+      attempt-ttl: ${GITHUB_LOGIN_ATTEMPT_TTL:10m}
   jwt:
     secret: ${JWT_SECRET}
     issuer: ${JWT_ISSUER:skillherd}
