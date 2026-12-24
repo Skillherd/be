@@ -12,7 +12,7 @@ spring:
       client:
         registration:
           github:
-            redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/login/oauth2/code/github}
+            redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/api/v1/auth/github/callback}
 
 server:
   servlet:
@@ -21,5 +21,8 @@ server:
         secure: false
 
 app:
+  auth:
+    github:
+      success-redirect-uri: ${GITHUB_LOGIN_SUCCESS_URI:http://localhost:5173/}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
