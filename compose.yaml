@@ -1,0 +1,47 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SERVER_PORT: "8080"
+      DB_URL: jdbc:postgresql://postgres:5432/skillherd_local
+      DB_USERNAME: ${DB_USERNAME:-skillherd_local}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID in .env.docker}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET in .env.docker}
+      GITHUB_REDIRECT_URI: "${GITHUB_REDIRECT_URI:-http://localhost:${SERVER_PORT:-8080}/api/v1/auth/github/callback}"
+      GITHUB_LOGIN_SUCCESS_URI: "${GITHUB_LOGIN_SUCCESS_URI:-http://localhost:5173/}"
+      GITHUB_LOGIN_ATTEMPT_TTL: ${GITHUB_LOGIN_ATTEMPT_TTL:-10m}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.docker}
+      JWT_ISSUER: ${JWT_ISSUER:-skillherd}
+      JWT_ACCESS_TOKEN_EXPIRATION: ${JWT_ACCESS_TOKEN_EXPIRATION:-30m}
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/v3/api-docs"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: skillherd_local
+      POSTGRES_USER: ${DB_USERNAME:-skillherd_local}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.docker}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  postgres-data:
