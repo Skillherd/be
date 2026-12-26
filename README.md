@@ -30,6 +30,25 @@ JWT 키는 32바이트 이상의 난수를 Base64로 인코딩한 값입니다. 
 
 `local`은 JPA `update`를, `dev`는 `validate`를 기본으로 사용합니다. `dev`에서는 DB 접속 정보와 `CORS_ALLOWED_ORIGINS`를 지정하고 [회원 테이블 DDL](db/migrations/001_create_members.sql)을 먼저 적용합니다.
 
+## Docker Desktop으로 로컬 실행
+
+Docker Desktop을 시작하고 위 실행 설정을 참고해 프로젝트 루트에 `.env.docker`를 만듭니다. `DB_PASSWORD`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `JWT_SECRET`을 각각 `KEY=value` 형식으로 지정합니다.
+
+다음 명령은 Spring Boot 이미지를 빌드하고 PostgreSQL과 백엔드가 준비될 때까지 기다립니다.
+
+```powershell
+.\docker-up.bat
+```
+
+기본 API 주소는 `http://localhost:8080`입니다. `SERVER_PORT`를 바꾸면 `GITHUB_REDIRECT_URI`와 GitHub App에 등록한 콜백 주소의 포트도 맞춥니다. 백엔드는 `local` 프로필의 JPA 설정으로 Compose 내부 PostgreSQL에 스키마를 생성합니다.
+
+```powershell
+docker compose --env-file .env.docker logs -f backend
+docker compose --env-file .env.docker down
+```
+
+`docker compose down`으로 컨테이너를 종료한 뒤에도 PostgreSQL 데이터는 Compose 볼륨에 남습니다.
+
 ## GitHub OAuth
 
 1. GitHub App의 Callback URL에 `GITHUB_REDIRECT_URI`와 같은 주소를 등록합니다. `dev`는 HTTPS 콜백과 프론트엔드 완료 주소를 환경변수에 지정합니다.
@@ -55,3 +74,4 @@ JWT 키는 32바이트 이상의 난수를 Base64로 인코딩한 값입니다. 
 ```
 
 테스트 프로필은 H2와 테스트 전용 키를 사용하므로 외부 DB·GitHub 인증 정보 없이 실행할 수 있습니다.
+GitHub Actions는 PR을 열거나 변경할 때 Java 21에서 같은 Gradle 테스트를 자동으로 실행합니다.
