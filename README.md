@@ -57,6 +57,16 @@ docker compose --env-file .env.docker down
 
 콜백의 `302`는 GitHub 계정 연결 완료를 뜻합니다. 보호 API에 사용할 Skillherd JWT의 전달 계약은 별도로 정합니다. 현재 임시 세션 저장은 단일 백엔드 인스턴스를 기준으로 합니다.
 
+## 연결 가능한 GitHub 저장소 조회
+
+`GET /api/v1/github/repositories`는 Skillherd JWT로 회원을 확인합니다. 서버는 GitHub App 설치 토큰으로 앱에 허용된 저장소 중 해당 회원의 접근 권한이 있는 저장소를 반환합니다.
+
+- `GITHUB_CLIENT_ID`에는 GitHub App의 Client ID를, `GITHUB_APP_PRIVATE_KEY`에는 개인키 PEM 전체 값을 지정합니다.
+- `.env`에서 PEM을 여러 줄로 작성할 때는 값 전체를 작은따옴표로 감쌉니다. 한 줄로 전달할 때는 줄바꿈을 `\n`으로 표기할 수 있습니다.
+- GitHub App을 대상 개인 계정이나 조직에 설치하고 조회할 저장소에 Metadata 읽기 권한을 부여합니다.
+
+Docker Desktop에서는 `.env.docker` 또는 Compose를 실행하는 환경에 같은 변수를 지정합니다.
+
 ## 공통 구성
 
 - API는 `Authorization: Bearer <access-token>`으로 인증합니다. 인증 세션과 로그인 폼은 사용하지 않습니다.
