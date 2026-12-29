@@ -4,6 +4,9 @@ import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
 import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMemberRoleResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMemberRoleUpdateReqDto;
+import com.skillherdbe.domain.ranch.dto.RanchMembersResDto;
 import com.skillherdbe.domain.ranch.dto.RanchUpdateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchUpdateResDto;
 import com.skillherdbe.global.response.GlobalCursorSliceResponse;
@@ -69,5 +72,38 @@ public class RanchService {
      */
     public void deleteRanch(Long memberId, Long ranchId) {
         ranchWriteService.deleteRanch(memberId, ranchId);
+    }
+
+    /**
+     * 참여 중인 Ranch의 팀원 목록 조회 요청을 처리한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 조회할 Ranch ID
+     * @return Ranch 팀원 목록
+     */
+    public RanchMembersResDto listRanchMembers(Long requesterId, Long ranchId) {
+        return ranchQueryService.listRanchMembers(requesterId, ranchId);
+    }
+
+    /**
+     * OWNER의 Ranch 팀원 제외 요청을 처리한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 대상 Ranch ID
+     * @param targetMemberId 제외할 Skillherd 회원 ID
+     */
+    public void removeRanchMember(Long requesterId, Long ranchId, Long targetMemberId) {
+        ranchWriteService.removeRanchMember(requesterId, ranchId, targetMemberId);
+    }
+
+    /**
+     * OWNER의 Ranch 팀원 권한 변경 요청을 처리한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 대상 Ranch ID
+     * @param targetMemberId 권한을 변경할 Skillherd 회원 ID
+     * @param request 부여할 역할
+     * @return 팀원의 현재 역할
+     */
+    public RanchMemberRoleResDto updateRanchMemberRole(
+            Long requesterId, Long ranchId, Long targetMemberId, RanchMemberRoleUpdateReqDto request) {
+        return ranchWriteService.updateRanchMemberRole(requesterId, ranchId, targetMemberId, request);
     }
 }

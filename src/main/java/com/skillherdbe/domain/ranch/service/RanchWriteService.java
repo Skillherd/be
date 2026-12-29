@@ -5,6 +5,8 @@ import com.skillherdbe.domain.member.entity.Member;
 import com.skillherdbe.domain.member.repository.MemberRepository;
 import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMemberRoleResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMemberRoleUpdateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchUpdateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchUpdateResDto;
 import com.skillherdbe.domain.ranch.entity.MemberRanch;
@@ -104,6 +106,76 @@ public class RanchWriteService {
         ranchRepository.delete(ranch);
 
         log.info("[RanchWriteService] Ranch 삭제 | deleteRanch() - END | ranchId: {}", ranchId);
+    }
+
+    /**
+     * OWNER가 요청한 팀원의 멤버십을 제외한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 대상 Ranch ID
+     * @param targetMemberId 제외할 Skillherd 회원 ID
+     */
+    @Transactional
+    public void removeRanchMember(Long requesterId, Long ranchId, Long targetMemberId) {
+        log.info("[RanchWriteService] Ranch 팀원 제외 | removeRanchMember() - START | ranchId: {}, memberId: {}",
+                ranchId, targetMemberId);
+
+        // Ranch 행이 잠긴 상태에서 요청자와 대상의 멤버십을 확인한 뒤 제외한다.
+        MemberRanch membership = findRanchMemberForUpdate(requesterId, ranchId, targetMemberId);
+        validateOwnerRemains(ranchId, membership.getRole());
+        memberRanchRepository.delete(membership);
+
+        log.info("[RanchWriteService] Ranch 팀원 제외 | removeRanchMember() - END | ranchId: {}, memberId: {}",
+                ranchId, targetMemberId);
+    }
+
+    /**
+     * 팀원의 역할을 변경하고 현재 역할을 반환한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 대상 Ranch ID
+     * @param targetMemberId 역할을 변경할 Skillherd 회원 ID
+     * @param request 부여할 Ranch 역할
+     * @return 대상 팀원의 현재 역할
+     */
+    @Transactional
+    public RanchMemberRoleResDto updateRanchMemberRole(
+            Long requesterId, Long ranchId, Long targetMemberId, RanchMemberRoleUpdateReqDto request) {
+        log.info("[RanchWriteService] Ranch 팀원 권한 변경 | updateRanchMemberRole() - START | ranchId: {}, memberId: {}",
+                ranchId, targetMemberId);
+
+        MemberRanch membership = findRanchMemberForUpdate(requesterId, ranchId, targetMemberId);
+        if (membership.getRole() != request.role()) {
+            validateOwnerRemains(ranchId, membership.getRole());
+            membership.changeRole(request.role());
+        }
+        RanchMemberRoleResDto result = ranchMapper.toMemberRoleResDto(ranchId, targetMemberId, membership.getRole());
+
+        log.info("[RanchWriteService] Ranch 팀원 권한 변경 | updateRanchMemberRole() - END | ranchId: {}, memberId: {}",
+                ranchId, targetMemberId);
+        return result;
+    }
+
+    /**
+     * Ranch 쓰기 락을 획득하고 요청자 권한과 대상 멤버십을 확인한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 쓰기 락을 획득할 Ranch ID
+     * @param targetMemberId 변경 대상 Skillherd 회원 ID
+     * @return 같은 Ranch의 대상 멤버십
+     */
+    private MemberRanch findRanchMemberForUpdate(Long requesterId, Long ranchId, Long targetMemberId) {
+        findOwnedRanchForUpdate(requesterId, ranchId);
+        return memberRanchRepository.findByRanchIdAndMemberId(ranchId, targetMemberId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+    }
+
+    /**
+     * OWNER를 제외하거나 강등하기 전에 다른 OWNER가 남는지 검증한다.
+     * @param ranchId 쓰기 락을 획득한 Ranch ID
+     * @param targetRole 대상 팀원의 현재 역할
+     */
+    private void validateOwnerRemains(long ranchId, RanchRole targetRole) {
+        if (targetRole == RanchRole.OWNER && memberRanchRepository.countByRanchIdAndRole(ranchId, RanchRole.OWNER) <= 1) {
+            throw new CustomException(CommonErrorCode.CONFLICT);
+        }
     }
 
     /**

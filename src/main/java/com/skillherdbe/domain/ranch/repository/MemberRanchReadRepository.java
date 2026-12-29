@@ -64,4 +64,26 @@ public interface MemberRanchReadRepository extends Repository<MemberRanch, Long>
             ORDER BY membership.id ASC
             """)
     List<RanchDetailRow> findDetailForMember(@Param("memberId") long memberId, @Param("ranchId") long ranchId);
+
+    /**
+     * 요청 회원이 참여 중인 Ranch의 팀원을 멤버십 ID 순으로 조회한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 조회할 Ranch ID
+     * @return 참여 중인 팀원 조회 행
+     */
+    @Query("""
+            SELECT new com.skillherdbe.domain.ranch.repository.RanchMemberRow(
+                ranchMember.id, ranchMember.githubLogin, ranchMember.name, ranchMember.avatarUrl,
+                membership.role, membership.id
+            )
+            FROM MemberRanch membership
+            JOIN membership.member ranchMember
+            WHERE membership.ranch.id = :ranchId
+              AND EXISTS (
+                  SELECT 1 FROM MemberRanch requester
+                  WHERE requester.ranch.id = :ranchId AND requester.member.id = :requesterId
+              )
+            ORDER BY membership.id ASC
+            """)
+    List<RanchMemberRow> findMembersForMember(@Param("requesterId") long requesterId, @Param("ranchId") long ranchId);
 }

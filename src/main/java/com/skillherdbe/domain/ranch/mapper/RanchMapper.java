@@ -3,12 +3,15 @@ package com.skillherdbe.domain.ranch.mapper;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
 import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMemberRoleResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMembersResDto;
 import com.skillherdbe.domain.ranch.dto.RanchUpdateResDto;
 import com.skillherdbe.domain.ranch.entity.MemberRanch;
 import com.skillherdbe.domain.ranch.entity.Ranch;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.RanchDetailRow;
 import com.skillherdbe.domain.ranch.repository.RanchListRow;
+import com.skillherdbe.domain.ranch.repository.RanchMemberRow;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -95,6 +98,34 @@ public class RanchMapper {
                         ranch.getGithubRepositoryName(), ranch.getGithubRepositoryUrl()))
                 .myRole(role)
                 .updatedAt(ranch.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * 팀원 조회 행을 목록 응답으로 변환한다.
+     * @param rows Ranch 팀원 조회 행
+     * @return 팀원 목록 응답
+     */
+    public RanchMembersResDto toMembersResDto(List<RanchMemberRow> rows) {
+        List<RanchDetailResDto.RanchMember> members = rows.stream()
+                .map(row -> new RanchDetailResDto.RanchMember(
+                        row.memberId(), row.githubLogin(), row.name(), row.avatarUrl(), row.role()))
+                .toList();
+        return RanchMembersResDto.builder().members(members).build();
+    }
+
+    /**
+     * 팀원의 현재 역할을 권한 변경 응답으로 구성한다.
+     * @param ranchId 대상 Ranch ID
+     * @param memberId 대상 Skillherd 회원 ID
+     * @param role 팀원의 현재 역할
+     * @return 팀원 권한 응답
+     */
+    public RanchMemberRoleResDto toMemberRoleResDto(long ranchId, long memberId, RanchRole role) {
+        return RanchMemberRoleResDto.builder()
+                .ranchId(ranchId)
+                .memberId(memberId)
+                .role(role)
                 .build();
     }
 }

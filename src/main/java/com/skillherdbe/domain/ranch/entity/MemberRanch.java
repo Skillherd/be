@@ -51,4 +51,8 @@ public class MemberRanch {
     public static MemberRanch createOwner(Ranch ranch, Member member) {
         return new MemberRanch(ranch, member, RanchRole.OWNER);
     }
+
+    public void changeRole(RanchRole role) {
+        this.role = role;
+    }
 }

@@ -3,10 +3,12 @@ package com.skillherdbe.domain.ranch.service;
 import com.skillherdbe.domain.github.service.GithubRepositoryService;
 import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.domain.ranch.dto.RanchMembersResDto;
 import com.skillherdbe.domain.ranch.mapper.RanchMapper;
 import com.skillherdbe.domain.ranch.repository.MemberRanchReadRepository;
 import com.skillherdbe.domain.ranch.repository.RanchDetailRow;
 import com.skillherdbe.domain.ranch.repository.RanchListRow;
+import com.skillherdbe.domain.ranch.repository.RanchMemberRow;
 import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import com.skillherdbe.global.response.GlobalCursorSliceResponse;
@@ -64,6 +66,27 @@ public class RanchQueryService {
         boolean connected = githubRepositoryService.isRepositoryConnected(rows.getFirst().githubRepositoryId());
         RanchDetailResDto result = ranchMapper.toDetailResDto(rows, connected);
         log.info("[RanchQueryService] Ranch 상세 조회 | getRanchDetail() - END | ranchId: {}", ranchId);
+        return result;
+    }
+
+    /**
+     * 요청 회원이 참여 중인 Ranch의 팀원을 조회한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 조회할 Ranch ID
+     * @return Ranch 팀원 목록
+     */
+    @Transactional(readOnly = true)
+    public RanchMembersResDto listRanchMembers(Long requesterId, Long ranchId) {
+        log.info("[RanchQueryService] Ranch 팀원 목록 조회 | listRanchMembers() - START | ranchId: {}", ranchId);
+
+        List<RanchMemberRow> rows = memberRanchReadRepository.findMembersForMember(requesterId, ranchId);
+        if (rows.isEmpty()) {
+            throw new CustomException(CommonErrorCode.NOT_FOUND);
+        }
+        RanchMembersResDto result = ranchMapper.toMembersResDto(rows);
+
+        log.info("[RanchQueryService] Ranch 팀원 목록 조회 | listRanchMembers() - END | memberCount: {}",
+                result.members().size());
         return result;
     }
 
