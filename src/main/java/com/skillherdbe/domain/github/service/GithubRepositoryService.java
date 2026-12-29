@@ -63,7 +63,7 @@ public class GithubRepositoryService {
      * @param member 저장소를 조회하는 Skillherd 회원
      * @return ID별로 중복 제거한 뒤 정렬한 저장소 목록
      */
-    private List<GithubRepositoryResDto> findAccessibleRepositories(Member member) {
+    public List<GithubRepositoryResDto> findAccessibleRepositories(Member member) {
         log.debug("[GithubRepositoryService] 설치별 저장소 권한 확인 | findAccessibleRepositories() - START");
 
         // 1. 앱 설치 범위와 설치별 저장소 목록 조회
