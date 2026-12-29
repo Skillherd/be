@@ -40,4 +40,28 @@ public interface MemberRanchReadRepository extends Repository<MemberRanch, Long>
     List<RanchListRow> findRanchPage(
             @Param("memberId") long memberId, @Param("offset") long offset,
             @Param("lastRowNumber") long lastRowNumber);
+
+    /**
+     * 요청 회원이 참여 중인 Ranch의 기본 정보와 팀원을 함께 조회한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param ranchId 조회할 Ranch ID
+     * @return 멤버십 ID 순으로 정렬한 Ranch 상세 조회 행
+     */
+    @Query("""
+            SELECT new com.skillherdbe.domain.ranch.repository.RanchDetailRow(
+                ranch.id, ranch.name, ranch.description, ranch.githubRepositoryId, ranch.githubRepositoryName,
+                ranch.githubRepositoryUrl, ranchMember.id, ranchMember.githubLogin, ranchMember.name,
+                ranchMember.avatarUrl, membership.role, membership.id
+            )
+            FROM MemberRanch membership
+            JOIN membership.ranch ranch
+            JOIN membership.member ranchMember
+            WHERE ranch.id = :ranchId
+              AND EXISTS (
+                  SELECT 1 FROM MemberRanch requester
+                  WHERE requester.ranch.id = ranch.id AND requester.member.id = :memberId
+              )
+            ORDER BY membership.id ASC
+            """)
+    List<RanchDetailRow> findDetailForMember(@Param("memberId") long memberId, @Param("ranchId") long ranchId);
 }

@@ -49,4 +49,8 @@ public class Ranch extends BaseTimeEntity {
         this.githubRepositoryId = githubRepositoryId;
         this.githubRepositoryUrl = githubRepositoryUrl;
     }
+
+    public void rename(String name) {
+        this.name = name;
+    }
 }

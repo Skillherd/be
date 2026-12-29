@@ -2,7 +2,10 @@ package com.skillherdbe.domain.ranch.controller;
 
 import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
+import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.domain.ranch.dto.RanchUpdateReqDto;
+import com.skillherdbe.domain.ranch.dto.RanchUpdateResDto;
 import com.skillherdbe.global.response.GlobalCursorSliceResponse;
 import com.skillherdbe.global.response.GlobalResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -16,10 +19,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -126,5 +133,138 @@ public interface RanchControllerDocs {
             @RequestParam(name = "cursor", required = false) String cursor,
             @Parameter(description = "목록 크기 (1~100, 기본값 20)", required = false)
             @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
+    );
+
+    @Operation(summary = "Ranch 상세 조회", description = """
+            ### 1. API 역할
+            Ranch 팀원이 Ranch의 기본 정보, GitHub App 연결 상태와 팀원 목록을 조회합니다.
+            ### 2. Request Header
+            Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다.
+            ### 3. Path Variable
+            ranchId는 조회할 Ranch의 양의 정수 ID입니다.
+            ### 4. Query String
+            없음
+            ### 5. Request Body
+            없음
+            ### 6. Response Header
+            인증 실패 응답에는 WWW-Authenticate: Bearer가 포함됩니다.
+            ### 7. Response Body
+            status는 SUCCESS, code는 200 문자열입니다. data에는 Ranch 정보와 memberCount, members가 포함됩니다.
+            githubRepository.connected는 GitHub App의 저장소 접근 여부입니다.
+            sharedSkillCount, sharedSkillList, processingInspection, latestInspectionResult는 현재 null입니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "Ranch 상세 조회 성공", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Ranch ID가 유효하지 않음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Skillherd 토큰 누락, 만료 또는 검증 실패",
+            headers = @Header(name = "WWW-Authenticate", schema = @Schema(example = "Bearer")),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "404", description = "조회할 수 있는 Ranch가 없음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "500", description = "내부 처리 오류",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "502", description = "GitHub API 호출 실패 또는 비정상 응답",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @SecurityRequirement(name = "bearerAuth")
+    @GetMapping("/{ranchId}")
+    ResponseEntity<GlobalResponse<RanchDetailResDto>> getRanchDetail(
+            @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
+            @Parameter(description = "조회할 Ranch ID", required = true)
+            @PathVariable("ranchId") @Positive Long ranchId
+    );
+
+    @Operation(summary = "Ranch 이름 수정", description = """
+            ### 1. API 역할
+            Ranch OWNER가 Ranch 이름을 수정합니다.
+            ### 2. Request Header
+            Authorization 헤더에 Skillherd Bearer 토큰이 필요하며 Content-Type은 application/json입니다.
+            ### 3. Path Variable
+            ranchId는 수정할 Ranch의 양의 정수 ID입니다.
+            ### 4. Query String
+            없음
+            ### 5. Request Body
+            name은 앞뒤 공백을 제외해 1~100자인 필수 문자열입니다.
+            ### 6. Response Header
+            인증 실패 응답에는 WWW-Authenticate: Bearer가 포함됩니다.
+            ### 7. Response Body
+            status는 SUCCESS, code는 200 문자열입니다.
+            data에는 ranchId, name, description, githubRepository, myRole, updatedAt이 포함됩니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "Ranch 이름 수정 성공", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Ranch ID 또는 이름이 유효하지 않음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Skillherd 토큰 누락, 만료 또는 검증 실패",
+            headers = @Header(name = "WWW-Authenticate", schema = @Schema(example = "Bearer")),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "403", description = "요청자의 Ranch 역할이 MEMBER임",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "404", description = "수정 요청을 받을 수 있는 Ranch가 없음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "415", description = "지원하지 않는 요청 본문 형식",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "500", description = "내부 처리 오류",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @SecurityRequirement(name = "bearerAuth")
+    @PatchMapping(value = "/{ranchId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<GlobalResponse<RanchUpdateResDto>> updateRanch(
+            @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
+            @Parameter(description = "수정할 Ranch ID", required = true)
+            @PathVariable("ranchId") @Positive Long ranchId,
+            @Valid @RequestBody RanchUpdateReqDto request
+    );
+
+    @Operation(summary = "Ranch 삭제", description = """
+            ### 1. API 역할
+            Ranch OWNER가 Ranch와 연결된 초대, 멤버십을 삭제합니다.
+            ### 2. Request Header
+            Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다.
+            ### 3. Path Variable
+            ranchId는 삭제할 Ranch의 양의 정수 ID입니다.
+            ### 4. Query String
+            없음
+            ### 5. Request Body
+            없음
+            ### 6. Response Header
+            인증 실패 응답에는 WWW-Authenticate: Bearer가 포함됩니다.
+            ### 7. Response Body
+            삭제 성공 시 204 No Content를 반환합니다.
+            """)
+    @ApiResponse(responseCode = "204", description = "Ranch 삭제 성공", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Ranch ID가 유효하지 않음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Skillherd 토큰 누락, 만료 또는 검증 실패",
+            headers = @Header(name = "WWW-Authenticate", schema = @Schema(example = "Bearer")),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "403", description = "요청자의 Ranch 역할이 MEMBER임",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "404", description = "삭제 요청을 받을 수 있는 Ranch가 없음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "409", description = "삭제 중 연관 데이터의 무결성 충돌",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "500", description = "내부 처리 오류",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @SecurityRequirement(name = "bearerAuth")
+    @DeleteMapping("/{ranchId}")
+    ResponseEntity<Void> deleteRanch(
+            @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
+            @Parameter(description = "삭제할 Ranch ID", required = true)
+            @PathVariable("ranchId") @Positive Long ranchId
     );
 }

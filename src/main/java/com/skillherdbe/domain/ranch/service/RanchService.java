@@ -2,7 +2,10 @@ package com.skillherdbe.domain.ranch.service;
 
 import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
+import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.domain.ranch.dto.RanchUpdateReqDto;
+import com.skillherdbe.domain.ranch.dto.RanchUpdateResDto;
 import com.skillherdbe.global.response.GlobalCursorSliceResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class RanchService {
     private final RanchcreateService ranchcreateService;
     private final RanchQueryService ranchQueryService;
+    private final RanchWriteService ranchWriteService;
 
     /**
      * 회원의 Ranch 생성 요청을 처리한다.
@@ -35,5 +39,35 @@ public class RanchService {
      */
     public GlobalCursorSliceResponse<RanchListItemResDto> listRanches(Long memberId, String cursor, int size) {
         return ranchQueryService.listRanches(memberId, cursor, size);
+    }
+
+    /**
+     * 회원의 Ranch 상세 조회 요청을 처리한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param ranchId 조회할 Ranch ID
+     * @return Ranch 상세 응답
+     */
+    public RanchDetailResDto getRanchDetail(Long memberId, Long ranchId) {
+        return ranchQueryService.getRanchDetail(memberId, ranchId);
+    }
+
+    /**
+     * OWNER의 Ranch 이름 수정 요청을 처리한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param ranchId 수정할 Ranch ID
+     * @param request 변경할 Ranch 이름
+     * @return Ranch 수정 응답
+     */
+    public RanchUpdateResDto updateRanch(Long memberId, Long ranchId, RanchUpdateReqDto request) {
+        return ranchWriteService.updateRanch(memberId, ranchId, request);
+    }
+
+    /**
+     * OWNER의 Ranch 삭제 요청을 처리한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param ranchId 삭제할 Ranch ID
+     */
+    public void deleteRanch(Long memberId, Long ranchId) {
+        ranchWriteService.deleteRanch(memberId, ranchId);
     }
 }

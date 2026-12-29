@@ -2,7 +2,10 @@ package com.skillherdbe.domain.ranch.controller;
 
 import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
+import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.domain.ranch.dto.RanchUpdateReqDto;
+import com.skillherdbe.domain.ranch.dto.RanchUpdateResDto;
 import com.skillherdbe.domain.ranch.service.RanchService;
 import com.skillherdbe.global.response.GlobalCursorSliceResponse;
 import com.skillherdbe.global.response.GlobalResponse;
@@ -31,5 +34,22 @@ public class RanchController implements RanchControllerDocs {
     public ResponseEntity<GlobalResponse<GlobalCursorSliceResponse<RanchListItemResDto>>> listRanches(
             Long memberId, String cursor, int size) {
         return ResponseEntity.ok(GlobalResponse.success(ranchService.listRanches(memberId, cursor, size)));
+    }
+
+    @Override
+    public ResponseEntity<GlobalResponse<RanchDetailResDto>> getRanchDetail(Long memberId, Long ranchId) {
+        return ResponseEntity.ok(GlobalResponse.success(ranchService.getRanchDetail(memberId, ranchId)));
+    }
+
+    @Override
+    public ResponseEntity<GlobalResponse<RanchUpdateResDto>> updateRanch(
+            Long memberId, Long ranchId, RanchUpdateReqDto request) {
+        return ResponseEntity.ok(GlobalResponse.success(ranchService.updateRanch(memberId, ranchId, request)));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteRanch(Long memberId, Long ranchId) {
+        ranchService.deleteRanch(memberId, ranchId);
+        return ResponseEntity.noContent().build();
     }
 }

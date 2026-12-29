@@ -1,9 +1,14 @@
 package com.skillherdbe.domain.ranch.service;
 
+import com.skillherdbe.domain.github.service.GithubRepositoryService;
+import com.skillherdbe.domain.ranch.dto.RanchDetailResDto;
 import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
 import com.skillherdbe.domain.ranch.mapper.RanchMapper;
 import com.skillherdbe.domain.ranch.repository.MemberRanchReadRepository;
+import com.skillherdbe.domain.ranch.repository.RanchDetailRow;
 import com.skillherdbe.domain.ranch.repository.RanchListRow;
+import com.skillherdbe.global.exception.CommonErrorCode;
+import com.skillherdbe.global.exception.CustomException;
 import com.skillherdbe.global.response.GlobalCursorSliceResponse;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +23,7 @@ public class RanchQueryService {
 
     private final MemberRanchReadRepository memberRanchReadRepository;
     private final RanchMapper ranchMapper;
+    private final GithubRepositoryService githubRepositoryService;
 
     /**
      * 회원이 참여 중인 Ranch를 커서 위치부터 조회한다.
@@ -35,6 +41,29 @@ public class RanchQueryService {
 
         log.info("[RanchQueryService] Ranch 목록 조회 | listRanches() - END | contentSize: {}, totalCount: {}",
                 result.content().size(), result.totalCount());
+        return result;
+    }
+
+    /**
+     * 참여 중인 Ranch의 상세 정보와 GitHub App 연결 상태를 조회한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param ranchId 조회할 Ranch ID
+     * @return Ranch 상세 정보와 팀원 목록
+     */
+    public RanchDetailResDto getRanchDetail(Long memberId, Long ranchId) {
+        log.info("[RanchQueryService] Ranch 상세 조회 | getRanchDetail() - START | ranchId: {}", ranchId);
+
+        // 1. 멤버십으로 조회 가능한 Ranch와 팀원을 함께 조회한다.
+        List<RanchDetailRow> rows = memberRanchReadRepository.findDetailForMember(memberId, ranchId);
+        if (rows.isEmpty()) {
+            throw new CustomException(CommonErrorCode.NOT_FOUND);
+        }
+        // TODO: Skill, Skill Inspection 관련 필드값을 조회하여 같이 반환한다. 해당 도메인들이 완성되었을 경우 조회 조건이 복잡해지므로 QueryDSL을 도입한다.
+
+        // 2. GitHub App 설치 범위에서 저장소 접근을 확인한 뒤 응답을 구성한다.
+        boolean connected = githubRepositoryService.isRepositoryConnected(rows.getFirst().githubRepositoryId());
+        RanchDetailResDto result = ranchMapper.toDetailResDto(rows, connected);
+        log.info("[RanchQueryService] Ranch 상세 조회 | getRanchDetail() - END | ranchId: {}", ranchId);
         return result;
     }
 

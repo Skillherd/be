@@ -59,6 +59,27 @@ public class GithubRepositoryService {
     }
 
     /**
+     * GitHub App 설치 범위에 지정한 저장소가 있는지 ID로 확인한다.
+     * @param githubRepositoryId Ranch에 저장된 GitHub 저장소 ID
+     * @return GitHub App이 저장소에 접근할 수 있는지 여부
+     */
+    public boolean isRepositoryConnected(String githubRepositoryId) {
+        log.debug("[GithubRepositoryService] App 저장소 연결 확인 | isRepositoryConnected() - START | repositoryId: {}",
+                githubRepositoryId);
+
+        String appJwt = githubAppJwtProvider.createToken();
+        boolean connected = githubAppClient.listInstallationIds(appJwt).stream().anyMatch(installationId -> {
+            String installationToken = githubAppClient.createInstallationToken(appJwt, installationId);
+            return githubAppClient.listRepositories(installationToken).stream()
+                    .anyMatch(repository -> Long.toString(repository.repositoryId()).equals(githubRepositoryId));
+        });
+
+        log.debug("[GithubRepositoryService] App 저장소 연결 확인 | isRepositoryConnected() - END | connected: {}",
+                connected);
+        return connected;
+    }
+
+    /**
      * 설치 저장소에서 회원의 GitHub 숫자 ID로 접근이 확인된 저장소를 수집한다.
      * @param member 저장소를 조회하는 Skillherd 회원
      * @return ID별로 중복 제거한 뒤 정렬한 저장소 목록
