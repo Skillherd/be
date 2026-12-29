@@ -2,6 +2,8 @@ package com.skillherdbe.domain.ranch.controller;
 
 import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
+import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.global.response.GlobalCursorSliceResponse;
 import com.skillherdbe.global.response.GlobalResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -12,12 +14,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Tag(name = "Ranch", description = "Ranch 관리")
 @RequestMapping("/api/v1/ranches")
@@ -74,5 +80,51 @@ public interface RanchControllerDocs {
     ResponseEntity<GlobalResponse<RanchCreateResDto>> createRanch(
             @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
             @Valid @RequestBody RanchCreateReqDto request
+    );
+
+    @Operation(summary = "Ranch 목록 조회", description = """
+            ### 1. API 역할
+            로그인한 회원이 참여 중인 Ranch와 각 Ranch에서 회원이 가진 역할을 조회합니다.
+            updatedAt 내림차순으로 정렬하고, 수정 시각이 같으면 ranchId 내림차순으로 정렬합니다.
+            ### 2. Request Header
+            Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다.
+            ### 3. Path Variable
+            없음
+            ### 4. Query String
+            cursor는 다음 조회 시작 위치를 담은 0 이상의 64비트 정수 문자열입니다.
+            첫 요청에서는 생략하고, 다음 요청에는 이전 응답의 nextCursor를 전달합니다.
+            size는 1~100이며 기본값은 20입니다.
+            ### 5. Request Body
+            없음
+            ### 6. Response Header
+            Content-Type은 application/json입니다.
+            인증 실패 응답에는 WWW-Authenticate: Bearer가 포함됩니다.
+            ### 7. Response Body
+            status는 SUCCESS, code는 200 문자열, message는 "요청을 처리했습니다."입니다.
+            data.content에는 ranchId, name, description, githubRepository, myRole, updatedAt이 포함됩니다.
+            githubRepository에는 fullName과 htmlUrl이 포함되며 myRole은 OWNER 또는 MEMBER입니다.
+            data.size는 요청에 적용한 목록 크기이고 data.totalCount는 회원이 참여 중인 전체 Ranch 건수입니다.
+            data.hasNext는 다음 조회 구간의 유무이며, data.nextCursor는 다음 요청에 사용할 값입니다.
+            조회 구간이 비어 있으면 content는 빈 배열이고, 다음 구간이 없으면 nextCursor는 null입니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "Ranch 목록 조회 성공", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "커서 또는 목록 크기가 유효하지 않음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Skillherd 토큰 누락, 만료 또는 검증 실패",
+            headers = @Header(name = "WWW-Authenticate", schema = @Schema(example = "Bearer")),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "500", description = "Ranch 목록 조회 중 내부 오류",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @SecurityRequirement(name = "bearerAuth")
+    @GetMapping
+    ResponseEntity<GlobalResponse<GlobalCursorSliceResponse<RanchListItemResDto>>> listRanches(
+            @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
+            @Parameter(description = "다음 조회 커서 (첫 요청에서는 생략)", example = "20", required = false)
+            @RequestParam(name = "cursor", required = false) String cursor,
+            @Parameter(description = "목록 크기 (1~100, 기본값 20)", required = false)
+            @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
     );
 }

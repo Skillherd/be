@@ -2,6 +2,8 @@ package com.skillherdbe.domain.ranch.service;
 
 import com.skillherdbe.domain.ranch.dto.RanchCreateReqDto;
 import com.skillherdbe.domain.ranch.dto.RanchCreateResDto;
+import com.skillherdbe.domain.ranch.dto.RanchListItemResDto;
+import com.skillherdbe.global.response.GlobalCursorSliceResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -10,8 +12,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RanchService {
-
     private final RanchcreateService ranchcreateService;
+    private final RanchQueryService ranchQueryService;
 
     /**
      * 회원의 Ranch 생성 요청을 처리한다.
@@ -20,9 +22,18 @@ public class RanchService {
      * @return 생성된 Ranch와 생성자의 역할
      */
     public RanchCreateResDto createRanch(Long memberId, RanchCreateReqDto request) {
-        log.info("[RanchService] Ranch 생성 | createRanch() - START");
         RanchCreateResDto result = ranchcreateService.createRanch(memberId, request);
-        log.info("[RanchService] Ranch 생성 | createRanch() - END | ranchId: {}", result.ranchId());
         return result;
+    }
+
+    /**
+     * 회원이 참여 중인 Ranch를 커서 위치부터 조회한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param cursor 조회 시작 위치를 담은 커서, 첫 조회는 null
+     * @param size 조회할 최대 항목 수
+     * @return Ranch 목록, 전체 참여 건수와 다음 조회 커서
+     */
+    public GlobalCursorSliceResponse<RanchListItemResDto> listRanches(Long memberId, String cursor, int size) {
+        return ranchQueryService.listRanches(memberId, cursor, size);
     }
 }
