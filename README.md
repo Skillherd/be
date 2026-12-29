@@ -28,7 +28,7 @@ JWT 키는 32바이트 이상의 난수를 Base64로 인코딩한 값입니다. 
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-`local`은 JPA `update`를, `dev`는 `validate`를 기본으로 사용합니다. `dev`에서는 DB 접속 정보와 `CORS_ALLOWED_ORIGINS`를 지정하고 [회원 테이블 DDL](db/migrations/001_create_members.sql)을 먼저 적용합니다.
+`local`은 JPA `update`를, `dev`는 `validate`를 기본으로 사용합니다. `dev`에서는 DB 접속 정보와 `CORS_ALLOWED_ORIGINS`를 지정하고, 시작 전에 아직 적용하지 않은 DDL을 [회원](db/migrations/001_create_members.sql), [Ranch·멤버십](db/migrations/002_create_ranches_and_member_ranches.sql), [Ranch 초대](db/migrations/003_create_ranch_invitations.sql) 순서로 적용합니다.
 
 ## Docker Desktop으로 로컬 실행
 
@@ -56,6 +56,16 @@ docker compose --env-file .env.docker down
 3. GitHub 승인 후 `GET /api/v1/auth/github/callback`이 GitHub 계정을 확인하고 회원을 생성하거나 갱신합니다. 회원 저장이 완료되면 `GITHUB_LOGIN_SUCCESS_URI`로 이동합니다.
 
 콜백의 `302`는 GitHub 계정 연결 완료를 뜻합니다. 보호 API에 사용할 Skillherd JWT의 전달 계약은 별도로 정합니다. 현재 임시 세션 저장은 단일 백엔드 인스턴스를 기준으로 합니다.
+
+## 연결 가능한 GitHub 저장소 조회
+
+`GET /api/v1/github/repositories`는 Skillherd JWT로 회원을 확인합니다. 서버는 GitHub App 설치 토큰으로 앱에 허용된 저장소 중 해당 회원의 접근 권한이 있는 저장소를 반환합니다.
+
+- `GITHUB_CLIENT_ID`에는 GitHub App의 Client ID를, `GITHUB_APP_PRIVATE_KEY`에는 개인키 PEM 전체 값을 지정합니다.
+- `.env`에서 PEM을 여러 줄로 작성할 때는 값 전체를 작은따옴표로 감쌉니다. 한 줄로 전달할 때는 줄바꿈을 `\n`으로 표기할 수 있습니다.
+- GitHub App을 대상 개인 계정이나 조직에 설치하고 조회할 저장소에 Metadata 읽기 권한을 부여합니다.
+
+Docker Desktop에서는 `.env.docker` 또는 Compose를 실행하는 환경에 같은 변수를 지정합니다.
 
 ## 공통 구성
 
