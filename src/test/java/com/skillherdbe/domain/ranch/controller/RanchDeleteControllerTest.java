@@ -58,12 +58,14 @@ class RanchDeleteControllerTest {
     private final List<Long> memberIds = new ArrayList<>();
     private long ownerId;
     private long ranchId;
+    private long invitationTargetId;
 
     @BeforeEach
     void saveRanchWithInvitation() {
         ownerId = createMember(3301L, "ranch-owner");
+        invitationTargetId = createMember(3304L, "invitation-target");
         ranchId = createOwnedRanch("삭제할 Ranch");
-        saveInvitation(ranchId, (byte) 1, null);
+        saveInvitation(ranchId, invitationTargetId, false);
     }
 
     @AfterEach
@@ -83,9 +85,9 @@ class RanchDeleteControllerTest {
         // given
         long memberId = createMember(3302L, "ranch-member");
         saveMembership(jdbcTemplate, ranchId, memberId, RanchRole.MEMBER);
-        saveInvitation(ranchId, (byte) 2, memberId);
+        saveInvitation(ranchId, memberId, true);
         long otherRanchId = createOwnedRanch("남겨 둘 Ranch");
-        saveInvitation(otherRanchId, (byte) 3, null);
+        saveInvitation(otherRanchId, invitationTargetId, false);
 
         // when
         mockMvc.perform(deleteRequest(ownerId, ranchId))
@@ -165,13 +167,13 @@ class RanchDeleteControllerTest {
         return id;
     }
 
-    private void saveInvitation(long targetRanchId, byte tokenHash, Long acceptedBy) {
+    private void saveInvitation(long targetRanchId, long targetMemberId, boolean accepted) {
         jdbcTemplate.update("""
-                INSERT INTO ranch_invitations (ranch_id, invited_by_member_id, role, token_hash,
-                                               created_at, expires_at, accepted_by_member_id, accepted_at)
-                VALUES (?, ?, 'MEMBER', ?, ?, ?, ?, ?)
-                """, targetRanchId, ownerId, new byte[]{tokenHash}, INVITED_AT, INVITED_AT.plusHours(24),
-                acceptedBy, acceptedBy == null ? null : INVITED_AT.plusMinutes(1));
+                INSERT INTO ranch_invitations (ranch_id, invited_by_member_id, target_member_id, role,
+                                               created_at, expires_at, is_watched, is_accepted, accepted_at)
+                VALUES (?, ?, ?, 'MEMBER', ?, ?, FALSE, ?, ?)
+                """, targetRanchId, ownerId, targetMemberId, INVITED_AT, INVITED_AT.plusHours(24),
+                accepted, accepted ? INVITED_AT.plusMinutes(1) : null);
     }
 
     private long invitationCount(long targetRanchId) {
