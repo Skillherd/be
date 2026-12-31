@@ -75,6 +75,13 @@ public class RanchInvitation {
     @Column(name = "accepted_at")
     private Instant acceptedAt;
 
+    @Column(name = "is_refused", nullable = false)
+    @ColumnDefault("false")
+    private boolean refused;
+
+    @Column(name = "refused_at")
+    private Instant refusedAt;
+
     private RanchInvitation(Ranch ranch, Member invitedBy, Member targetMember, RanchRole role, Instant createdAt) {
         this.ranch = ranch;
         this.invitedBy = invitedBy;

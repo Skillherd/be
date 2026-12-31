@@ -29,6 +29,8 @@ public class RanchInvitationMapper {
                 .watchedAt(invitation.getWatchedAt())
                 .isAccepted(invitation.isAccepted())
                 .acceptedAt(invitation.getAcceptedAt())
+                .isRefused(invitation.isRefused())
+                .refusedAt(invitation.getRefusedAt())
                 .build();
     }
 

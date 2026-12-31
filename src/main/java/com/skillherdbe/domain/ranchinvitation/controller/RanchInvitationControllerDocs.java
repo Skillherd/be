@@ -49,7 +49,8 @@ public interface RanchInvitationControllerDocs {
             status는 SUCCESS, code는 201 문자열, message는 "요청을 처리했습니다."입니다.
             data에는 invitationId, ranchId, invitedByMemberId, targetMemberId, role이 포함됩니다.
             createdAt과 expiresAt은 ISO 8601 시각이며 만료 시각은 생성 후 24시간입니다.
-            isWatched와 isAccepted는 생성 시 false이고 watchedAt과 acceptedAt은 null입니다.
+            isWatched, isAccepted, isRefused는 생성 시 false입니다.
+            watchedAt, acceptedAt, refusedAt은 생성 시 null입니다.
             """)
     @ApiResponse(responseCode = "201", description = "Ranch 초대 생성 성공", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "경로 변수 또는 요청 본문이 유효하지 않음",

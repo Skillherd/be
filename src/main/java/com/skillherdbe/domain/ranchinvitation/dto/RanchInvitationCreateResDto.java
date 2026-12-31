@@ -18,6 +18,8 @@ public record RanchInvitationCreateResDto(
         @JsonProperty("isWatched") boolean isWatched,
         @JsonInclude(JsonInclude.Include.ALWAYS) Instant watchedAt,
         @JsonProperty("isAccepted") boolean isAccepted,
-        @JsonInclude(JsonInclude.Include.ALWAYS) Instant acceptedAt
+        @JsonInclude(JsonInclude.Include.ALWAYS) Instant acceptedAt,
+        @JsonProperty("isRefused") boolean isRefused,
+        @JsonInclude(JsonInclude.Include.ALWAYS) Instant refusedAt
 ) {
 }

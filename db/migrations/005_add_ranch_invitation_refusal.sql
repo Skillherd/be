@@ -1,0 +1,7 @@
+BEGIN;
+
+ALTER TABLE ranch_invitations
+    ADD COLUMN is_refused BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN refused_at TIMESTAMP(6) WITH TIME ZONE;
+
+COMMIT;

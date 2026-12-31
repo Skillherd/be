@@ -106,13 +106,15 @@ class RanchInvitationCreateControllerTest {
                 .andExpect(jsonPath("$.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.code").value("201"))
                 .andExpect(jsonPath("$.message").value("요청을 처리했습니다."))
-                .andExpect(jsonPath("$.data.*", hasSize(11)))
+                .andExpect(jsonPath("$.data.*", hasSize(13)))
                 .andExpect(jsonPath("$.data.createdAt").value(CREATED_AT.toString()))
                 .andExpect(jsonPath("$.data.expiresAt").value(CREATED_AT.plus(VALIDITY).toString()))
                 .andExpect(jsonPath("$.data.isWatched").value(false))
                 .andExpect(jsonPath("$.data.watchedAt", nullValue()))
                 .andExpect(jsonPath("$.data.isAccepted").value(false))
                 .andExpect(jsonPath("$.data.acceptedAt", nullValue()))
+                .andExpect(jsonPath("$.data.isRefused").value(false))
+                .andExpect(jsonPath("$.data.refusedAt", nullValue()))
                 .andReturn();
 
         // then
@@ -295,6 +297,7 @@ class RanchInvitationCreateControllerTest {
                 (row, index) -> {
                     OffsetDateTime watchedAt = row.getObject("watched_at", OffsetDateTime.class);
                     OffsetDateTime acceptedAt = row.getObject("accepted_at", OffsetDateTime.class);
+                    OffsetDateTime refusedAt = row.getObject("refused_at", OffsetDateTime.class);
                     return new RanchInvitationCreateResDto(
                             row.getLong("ranch_invitation_id"),
                             row.getLong("ranch_id"),
@@ -304,7 +307,8 @@ class RanchInvitationCreateControllerTest {
                             row.getObject("created_at", OffsetDateTime.class).toInstant(),
                             row.getObject("expires_at", OffsetDateTime.class).toInstant(),
                             row.getBoolean("is_watched"), watchedAt == null ? null : watchedAt.toInstant(),
-                            row.getBoolean("is_accepted"), acceptedAt == null ? null : acceptedAt.toInstant()
+                            row.getBoolean("is_accepted"), acceptedAt == null ? null : acceptedAt.toInstant(),
+                            row.getBoolean("is_refused"), refusedAt == null ? null : refusedAt.toInstant()
                     );
                 }, id);
     }
