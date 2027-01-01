@@ -1,5 +1,6 @@
 package com.skillherdbe.domain.ranchinvitation.controller;
 
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationBatchCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateReqDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto;
@@ -130,5 +131,57 @@ public interface RanchInvitationControllerDocs {
             @PathVariable("ranchId") @Positive Long ranchId,
             @Parameter(description = "검색할 GitHub 사용자명", required = true, example = "member")
             @RequestParam("githubLogin") @NotBlank String githubLogin
+    );
+
+    @Operation(summary = "GitHub Contributor 일괄 초대", description = """
+            ### 1. API 역할
+            Ranch OWNER가 연결된 GitHub 저장소의 Contributor 중 초대 가능한 Skillherd 회원에게 MEMBER 초대를 생성합니다.
+            GitHub 계정 ID로 회원을 찾고, 기존 팀원과 수락 가능한 초대가 있는 회원을 제외합니다.
+            ### 2. Request Header
+            Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다.
+            ### 3. Path Variable
+            ranchId는 초대를 생성할 Ranch의 양의 정수 ID입니다.
+            ### 4. Query String
+            없음
+            ### 5. Request Body
+            없음
+            ### 6. Response Header
+            Content-Type은 application/json입니다. 인증 실패 시 WWW-Authenticate 헤더에 Bearer를 반환합니다.
+            ### 7. Response Body
+            status는 SUCCESS, code는 200 문자열, message는 "요청을 처리했습니다."입니다.
+            data.created의 각 항목에는 단건 초대 생성 응답과 같은 invitationId, ranchId, invitedByMemberId,
+            targetMemberId, role, createdAt, expiresAt, isWatched, watchedAt, isAccepted, acceptedAt,
+            isRefused, refusedAt이 포함됩니다. 시각은 ISO 8601 UTC 형식이며 아직 발생하지 않은 상태 시각은 null입니다.
+            data.counts는 created, alreadyMembers, alreadyInvited, unregistered를 반환합니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "GitHub Contributor 일괄 초대 처리 성공", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "대상 Ranch ID가 유효하지 않음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "401", description = "Skillherd 토큰 누락, 검증 실패 또는 만료",
+            headers = @Header(name = "WWW-Authenticate", schema = @Schema(example = "Bearer")),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "403", description = "Ranch OWNER 권한이 필요함",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "404", description = "접근할 수 있는 Ranch가 없음",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "409", description = "접근 가능한 GitHub 저장소 연결과 충돌",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "500", description = "Contributor 일괄 초대 중 내부 오류",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "502", description = "GitHub API 호출 또는 응답 처리 실패",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @SecurityRequirement(name = "bearerAuth")
+    @PostMapping("/{ranchId}/invitations/import-contributors")
+    ResponseEntity<GlobalResponse<RanchInvitationBatchCreateResDto>> importContributors(
+            @Parameter(hidden = true) @AuthenticationPrincipal Long requesterId,
+            @Parameter(description = "대상 Ranch ID", required = true)
+            @PathVariable("ranchId") @Positive Long ranchId
     );
 }

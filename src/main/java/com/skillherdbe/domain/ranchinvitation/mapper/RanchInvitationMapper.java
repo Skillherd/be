@@ -2,6 +2,7 @@ package com.skillherdbe.domain.ranchinvitation.mapper;
 
 import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationAcceptResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationBatchCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationRefuseResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationWatchResDto;
@@ -40,6 +41,21 @@ public class RanchInvitationMapper {
                 .isRefused(invitation.isRefused())
                 .refusedAt(invitation.getRefusedAt())
                 .build();
+    }
+
+    /**
+     * 일괄 생성한 각 초대를 단건 생성과 같은 응답으로 변환하고 제외된 대상을 집계한다.
+     * @param invitations 일괄 저장한 초대
+     * @param alreadyMembers 이미 Ranch에 참여 중인 회원 수
+     * @param alreadyInvited 수락 가능한 초대를 이미 받은 회원 수
+     * @param unregistered Skillherd 미가입 계정 수
+     * @return 초대 행 목록과 Contributor 분류 집계
+     */
+    public RanchInvitationBatchCreateResDto toBatchCreateResDto(
+            List<RanchInvitation> invitations, int alreadyMembers, int alreadyInvited, int unregistered
+    ) {
+        List<RanchInvitationCreateResDto> created = invitations.stream().map(this::toCreateResDto).toList();
+        return RanchInvitationBatchCreateResDto.create(created, alreadyMembers, alreadyInvited, unregistered);
     }
 
     /**

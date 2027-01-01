@@ -1,6 +1,9 @@
 package com.skillherdbe.domain.ranchinvitation.service;
 
+import com.skillherdbe.domain.ranch.entity.Ranch;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
+import com.skillherdbe.domain.ranch.repository.MemberRanchRepository;
+import com.skillherdbe.domain.ranch.repository.RanchRepository;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto;
 import com.skillherdbe.domain.ranchinvitation.mapper.RanchInvitationMapper;
@@ -30,8 +33,37 @@ public class RanchInvitationQueryService {
 
     private final RanchInviteCandidateReadRepository candidateRepository;
     private final RanchReceivedInvitationReadRepository receivedInvitationRepository;
+    private final RanchRepository ranchRepository;
+    private final MemberRanchRepository memberRanchRepository;
     private final RanchInvitationMapper invitationMapper;
     private final Clock clock;
+
+    /**
+     * 일괄 초대 요청자의 OWNER 권한과 Ranch에 연결된 GitHub 저장소를 확인한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 초대를 생성할 Ranch ID
+     * @return 연결된 GitHub 저장소 ID
+     */
+    @Transactional(readOnly = true)
+    public String findOwnedRanchRepositoryId(Long requesterId, Long ranchId) {
+        log.info("[RanchInvitationQueryService] 일괄 초대 저장소 확인 | findOwnedRanchRepositoryId() - START | ranchId: {}",
+                ranchId);
+
+        /*
+         * 1. GitHub를 호출하기 전에 Ranch와 요청자의 OWNER 권한을 확인한다.
+         */
+        Ranch ranch = ranchRepository.findById(ranchId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        RanchRole role = memberRanchRepository.findRoleByRanchIdAndMemberId(ranchId, requesterId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        if (role != RanchRole.OWNER) {
+            throw new CustomException(CommonErrorCode.FORBIDDEN);
+        }
+
+        log.info("[RanchInvitationQueryService] 일괄 초대 저장소 확인 | findOwnedRanchRepositoryId() - END | ranchId: {}",
+                ranchId);
+        return ranch.getGithubRepositoryId();
+    }
 
     /**
      * 대상 Ranch의 OWNER가 GitHub 사용자명으로 초대 후보를 검색한다.

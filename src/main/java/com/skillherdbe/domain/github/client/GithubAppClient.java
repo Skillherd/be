@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.skillherdbe.domain.github.dto.GithubRepositoryResDto;
 import com.skillherdbe.domain.github.exception.GithubErrorCode;
+import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -79,6 +81,27 @@ public class GithubAppClient {
         List<GithubRepositoryResDto> result = repositories.stream().map(this::toRepositoryResDto).toList();
         log.debug("[GithubAppClient] 설치 저장소 목록 조회 | listRepositories() - END | count: {}", result.size());
         return result;
+    }
+
+    /**
+     * 연결된 GitHub 저장소에서 계정을 식별할 수 있는 Contributor ID를 모두 조회한다.
+     * @param installationToken 해당 저장소에 접근할 수 있는 GitHub App 설치 토큰
+     * @param fullName GitHub에서 조회한 owner/repo 형식의 저장소 이름
+     * @return 양의 GitHub 계정 ID를 중복 제거한 집합
+     */
+    public Set<Long> listContributors(String installationToken, String fullName) {
+        log.debug("[GithubAppClient] 저장소 Contributor 조회 | listContributors() - START | repository: {}", fullName);
+        int separator = fullName.indexOf('/');
+        String owner = fullName.substring(0, separator);
+        String repository = fullName.substring(separator + 1);
+        List<Contributor> contributors = collectPages(
+                page -> getContributorPage(installationToken, owner, repository, page), Arrays::asList);
+        Set<Long> githubIds = contributors.stream()
+                .map(Contributor::id)
+                .filter(GithubAppClient::isPositive)
+                .collect(Collectors.toUnmodifiableSet());
+        log.debug("[GithubAppClient] 저장소 Contributor 조회 | listContributors() - END | count: {}", githubIds.size());
+        return githubIds;
     }
 
     public Optional<String> findLogin(String installationToken, long githubId) {
@@ -147,6 +170,22 @@ public class GithubAppClient {
         return exchange(request, bodyType, false);
     }
 
+    private ResponseEntity<Contributor[]> getContributorPage(
+            String installationToken, String owner, String repository, int page
+    ) {
+        RequestHeadersSpec<?> request = restClient.get()
+                .uri(builder -> builder.path("/repos/{owner}/{repo}/contributors")
+                        .queryParam("per_page", GITHUB_PAGE_SIZE)
+                        .queryParam("page", page)
+                        .build(owner, repository))
+                .headers(headers -> headers.setBearerAuth(installationToken));
+        ResponseEntity<Contributor[]> response = exchange(request, Contributor[].class, true, new Contributor[0]);
+        if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+            throw new CustomException(CommonErrorCode.CONFLICT);
+        }
+        return response;
+    }
+
     private <B, T> List<T> collectPages(IntFunction<ResponseEntity<B>> requestPage, Function<B, List<T>> items) {
         List<T> results = new ArrayList<>();
         int page = 1;
@@ -165,6 +204,11 @@ public class GithubAppClient {
     }
 
     private <T> ResponseEntity<T> exchange(RequestHeadersSpec<?> request, Class<T> bodyType, boolean allowNotFound) {
+        return exchange(request, bodyType, allowNotFound, null);
+    }
+
+    private <T> ResponseEntity<T> exchange(RequestHeadersSpec<?> request, Class<T> bodyType, boolean allowNotFound,
+            T noContentBody) {
         try {
             return request.exchange((httpRequest, response) -> {
                 HttpStatusCode status = response.getStatusCode();
@@ -176,7 +220,7 @@ public class GithubAppClient {
                     throw new CustomException(GithubErrorCode.GITHUB_API_UNAVAILABLE);
                 }
 
-                T body = response.bodyTo(bodyType);
+                T body = status.value() == HttpStatus.NO_CONTENT.value() ? noContentBody : response.bodyTo(bodyType);
                 if (body == null) {
                     throw invalidResponse();
                 }
@@ -220,6 +264,10 @@ public class GithubAppClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record Account(Long id, String login) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Contributor(Long id) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -8,6 +8,7 @@ import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.MemberRanchRepository;
 import com.skillherdbe.domain.ranch.service.RanchWriteService;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationAcceptResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationBatchCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateReqDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationRefuseResDto;
@@ -22,7 +23,10 @@ import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -85,6 +89,64 @@ public class RanchInvitationWriteService {
 
         log.info("[RanchInvitationWriteService] Ranch 초대 생성 | createInvitation() - END | invitationId: {}",
                 result.invitationId());
+        return result;
+    }
+
+    /**
+     * Ranch 행을 잠그고 현재 멤버십과 유효한 초대를 확인해 신규 초대 대상에게 초대를 생성한다.
+     * @param requesterId 인증된 Skillherd 회원 ID
+     * @param ranchId 초대 대상 Ranch ID
+     * @param githubRepositoryId Contributor 조회에 사용한 GitHub 저장소 ID
+     * @param contributorGithubIds GitHub에서 조회한 Contributor 계정 ID 집합
+     * @return 생성한 초대 목록과 Contributor 분류 집계
+     */
+    @Transactional
+    public RanchInvitationBatchCreateResDto createBatchInvitation(
+            Long requesterId, Long ranchId, String githubRepositoryId, Set<Long> contributorGithubIds
+    ) {
+        log.info("[RanchInvitationWriteService] Ranch 초대 일괄 생성 | createBatchInvitation() - START | ranchId: {}",
+                ranchId);
+
+        /*
+         * 1. Ranch 행을 잠그고 GitHub 조회 이후의 OWNER 권한과 저장소 연결을 확인한다.
+         */
+        Ranch ranch = ranchWriteService.findOwnedRanchForUpdate(requesterId, ranchId);
+        if (!Objects.equals(ranch.getGithubRepositoryId(), githubRepositoryId)) {
+            throw new CustomException(CommonErrorCode.CONFLICT);
+        }
+        LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
+
+        /*
+         * 2. 가입한 Contributor를 대조해 현재 팀원, 유효한 초대를 받은 회원, 새 초대 대상으로 분류한다.
+         */
+        List<Member> contributors = contributorGithubIds.isEmpty()
+                ? List.of() : memberRepository.findAllByGithubIdIn(contributorGithubIds);
+        List<Long> contributorMemberIds = contributors.stream().map(Member::getId).toList();
+        Set<Long> alreadyMembers = contributorMemberIds.isEmpty()
+                ? Set.of() : memberRanchRepository.findExistingMemberIds(ranchId, contributorMemberIds);
+        List<Member> nonMembers = contributors.stream()
+                .filter(member -> !alreadyMembers.contains(member.getId())).toList();
+        List<Long> nonMemberIds = nonMembers.stream().map(Member::getId).toList();
+        Set<Long> alreadyInvited = nonMemberIds.isEmpty()
+                ? Set.of() : invitationRepository.findPendingTargetMemberIds(ranchId, nonMemberIds, now);
+        List<Member> targets = nonMembers.stream().filter(member -> !alreadyInvited.contains(member.getId())).toList();
+
+        /*
+         * 3. MEMBER 초대를 한 트랜잭션에서 저장하고 단건 생성과 같은 행 정보로 응답한다.
+         */
+        List<RanchInvitation> created = List.of();
+        if (!targets.isEmpty()) {
+            Member inviter = memberRepository.getReferenceById(requesterId);
+            List<RanchInvitation> invitations = targets.stream()
+                    .map(target -> RanchInvitation.create(ranch, inviter, target, RanchRole.MEMBER, now)).toList();
+            created = invitationRepository.saveAll(invitations);
+        }
+        int unregistered = contributorGithubIds.size() - contributors.size();
+        RanchInvitationBatchCreateResDto result = invitationMapper.toBatchCreateResDto(
+                created, alreadyMembers.size(), alreadyInvited.size(), unregistered);
+
+        log.info("[RanchInvitationWriteService] Ranch 초대 일괄 생성 | createBatchInvitation() - END | created: {}",
+                result.counts().created());
         return result;
     }
 
