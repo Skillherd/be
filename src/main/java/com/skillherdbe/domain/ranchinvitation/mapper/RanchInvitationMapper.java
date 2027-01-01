@@ -49,7 +49,7 @@ public class RanchInvitationMapper {
      * @param alreadyMembers 이미 Ranch에 참여 중인 회원 수
      * @param alreadyInvited 수락 가능한 초대를 이미 받은 회원 수
      * @param unregistered Skillherd 미가입 계정 수
-     * @return 초대 행 목록과 Contributor 분류 집계
+     * @return 초대 행 목록과 협업자 분류 집계
      */
     public RanchInvitationBatchCreateResDto toBatchCreateResDto(
             List<RanchInvitation> invitations, int alreadyMembers, int alreadyInvited, int unregistered

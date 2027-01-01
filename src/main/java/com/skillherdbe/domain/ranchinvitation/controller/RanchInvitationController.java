@@ -43,6 +43,6 @@ public class RanchInvitationController implements RanchInvitationControllerDocs 
     public ResponseEntity<GlobalResponse<RanchInvitationBatchCreateResDto>> importContributors(
             Long requesterId, Long ranchId
     ) {
-        return ResponseEntity.ok(GlobalResponse.success(invitationBatchService.importContributors(requesterId, ranchId)));
+        return ResponseEntity.ok(GlobalResponse.success(invitationBatchService.importCollaborators(requesterId, ranchId)));
     }
 }

@@ -94,8 +94,8 @@ class RanchInvitationBatchControllerTest {
     }
 
     @Test
-    @DisplayName("Contributor를 분류하고 새 초대의 전체 행과 집계를 반환한다")
-    void Contributor_유형별_집계와_일괄_초대_생성_성공() throws Exception {
+    @DisplayName("GitHub 협업자를 분류하고 새 초대의 전체 행과 집계를 반환한다")
+    void 협업자_유형별_집계와_일괄_초대_생성_성공() throws Exception {
         // given
         Member target = saveAccount(7302L, "batch-target");
         Member member = saveAccount(7303L, "batch-member");
@@ -103,7 +103,7 @@ class RanchInvitationBatchControllerTest {
         saveMembership(jdbcTemplate, ranch.getId(), member.getId(), RanchRole.MEMBER);
         invitationRepository.saveAndFlush(RanchInvitation.create(ranch, owner, member, RanchRole.MEMBER, NOW.minusHours(1)));
         invitationRepository.saveAndFlush(RanchInvitation.create(ranch, owner, pending, RanchRole.MEMBER, NOW.minusHours(1)));
-        given(githubRepositoryService.listContributorGithubIds(ranch.getGithubRepositoryId()))
+        given(githubRepositoryService.listCollaboratorGithubIds(ranch.getGithubRepositoryId()))
                 .willReturn(Set.of(target.getGithubId(), member.getGithubId(), pending.getGithubId(), 7399L));
 
         // when
@@ -152,7 +152,7 @@ class RanchInvitationBatchControllerTest {
         RanchInvitation refusedInvitation = RanchInvitation.create(ranch, owner, refused, RanchRole.MEMBER, NOW.minusHours(1));
         refusedInvitation.markRefused(NOW.minusMinutes(30));
         invitationRepository.saveAndFlush(refusedInvitation);
-        given(githubRepositoryService.listContributorGithubIds(ranch.getGithubRepositoryId()))
+        given(githubRepositoryService.listCollaboratorGithubIds(ranch.getGithubRepositoryId()))
                 .willReturn(Set.of(expired.getGithubId(), refused.getGithubId()));
 
         // when / then
@@ -165,10 +165,10 @@ class RanchInvitationBatchControllerTest {
     }
 
     @Test
-    @DisplayName("Contributor가 없는 저장소는 빈 초대 목록과 0 집계를 반환한다")
-    void 빈_Contributor_목록_처리_성공() throws Exception {
+    @DisplayName("직접 협업자가 없는 저장소는 빈 초대 목록과 0 집계를 반환한다")
+    void 빈_협업자_목록_처리_성공() throws Exception {
         // given
-        given(githubRepositoryService.listContributorGithubIds(ranch.getGithubRepositoryId())).willReturn(Set.of());
+        given(githubRepositoryService.listCollaboratorGithubIds(ranch.getGithubRepositoryId())).willReturn(Set.of());
 
         // when / then
         mockMvc.perform(importContributors(owner.getId(), ranch.getId()))
@@ -204,7 +204,7 @@ class RanchInvitationBatchControllerTest {
     @DisplayName("GitHub 조회 실패는 502를 반환하고 일괄 초대를 생성하지 않는다")
     void GitHub_조회_실패_일괄_초대_중단() throws Exception {
         // given
-        given(githubRepositoryService.listContributorGithubIds(ranch.getGithubRepositoryId()))
+        given(githubRepositoryService.listCollaboratorGithubIds(ranch.getGithubRepositoryId()))
                 .willThrow(new CustomException(GithubErrorCode.GITHUB_API_UNAVAILABLE));
 
         // when / then

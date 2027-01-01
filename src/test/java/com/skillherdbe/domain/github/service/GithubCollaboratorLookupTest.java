@@ -28,12 +28,13 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 
-class GithubContributorLookupTest {
+class GithubCollaboratorLookupTest {
 
     private static final String API = "https://api.github.com";
     private static final String APP_JWT = "app-test-jwt";
     private static final String INSTALLATION_TOKEN = "installation-test-token";
-    private static final String NEXT_PAGE = "<https://api.github.com/repos/team/renamed/contributors?page=2>; rel=\"next\"";
+    private static final String NEXT_PAGE =
+            "<https://api.github.com/repos/team/renamed/collaborators?affiliation=direct&per_page=100&page=2>; rel=\"next\"";
 
     private MockRestServiceServer github;
     private GithubRepositoryService repositoryService;
@@ -54,68 +55,68 @@ class GithubContributorLookupTest {
     }
 
     @Test
-    @DisplayName("저장소 ID로 일치하는 설치를 찾아 현재 저장소 이름으로 Contributor 전 페이지를 조회한다")
-    void 변경된_저장소명으로_Contributor_전_페이지_조회() {
+    @DisplayName("저장소 ID로 일치하는 설치를 찾아 현재 저장소 이름으로 직접 협업자 전 페이지를 조회한다")
+    void 변경된_저장소명으로_직접_협업자_전_페이지_조회() {
         // given
         installations("[{\"id\":1},{\"id\":2},{\"id\":3}]");
         installedRepository(1, "other-installation-token", 20, "team/other");
         installedRepository(2, INSTALLATION_TOKEN, 21, "team/renamed");
-        contributors(1, withSuccess("""
-                [{"id":11,"login":"first"},{"id":0},{"name":"anonymous"}]
+        collaborators(1, withSuccess("""
+                [{"id":11,"login":"first"},{"id":0},{"login":"missing-id"}]
                 """, MediaType.APPLICATION_JSON).header(HttpHeaders.LINK, NEXT_PAGE));
-        contributors(2, withSuccess("[{\"id\":12},{\"id\":11}]", MediaType.APPLICATION_JSON));
+        collaborators(2, withSuccess("[{\"id\":12},{\"id\":11}]", MediaType.APPLICATION_JSON));
 
         // when / then
-        assertThat(repositoryService.listContributorGithubIds("21")).containsExactlyInAnyOrder(11L, 12L);
+        assertThat(repositoryService.listCollaboratorGithubIds("21")).containsExactlyInAnyOrder(11L, 12L);
     }
 
     @Test
-    @DisplayName("빈 GitHub 저장소가 반환한 204는 빈 Contributor 집합으로 처리한다")
-    void 빈_저장소_Contributor_조회_성공() {
+    @DisplayName("직접 협업자가 없는 저장소는 빈 계정 ID 집합을 반환한다")
+    void 직접_협업자가_없는_저장소_조회_성공() {
         // given
         matchingInstallation();
-        contributors(1, withStatus(HttpStatus.NO_CONTENT));
+        collaborators(1, withSuccess("[]", MediaType.APPLICATION_JSON));
 
         // when / then
-        assertThat(repositoryService.listContributorGithubIds("21")).isEmpty();
+        assertThat(repositoryService.listCollaboratorGithubIds("21")).isEmpty();
     }
 
     @Test
-    @DisplayName("설치에 연결된 저장소 ID가 없으면 Contributor 조회가 충돌로 종료된다")
+    @DisplayName("설치에 연결된 저장소 ID가 없으면 협업자 조회가 충돌로 종료된다")
     void 연결한_저장소가_설치에_없으면_실패() {
         // given
         installations("[{\"id\":1}]");
         installedRepository(1, INSTALLATION_TOKEN, 20, "team/other");
 
         // when / then
-        assertThatThrownBy(() -> repositoryService.listContributorGithubIds("21"))
+        assertThatThrownBy(() -> repositoryService.listCollaboratorGithubIds("21"))
                 .isInstanceOfSatisfying(CustomException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(CommonErrorCode.CONFLICT));
     }
 
     @Test
-    @DisplayName("Contributor 조회 시 GitHub가 404를 반환하면 저장소 연결 충돌로 처리한다")
+    @DisplayName("협업자 조회 시 GitHub가 404를 반환하면 저장소 연결 충돌로 처리한다")
     void 조회_중_저장소_연결이_해제되면_실패() {
         // given
         matchingInstallation();
-        contributors(1, withStatus(HttpStatus.NOT_FOUND));
+        collaborators(1, withStatus(HttpStatus.NOT_FOUND));
 
         // when / then
-        assertThatThrownBy(() -> repositoryService.listContributorGithubIds("21"))
+        assertThatThrownBy(() -> repositoryService.listCollaboratorGithubIds("21"))
                 .isInstanceOfSatisfying(CustomException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(CommonErrorCode.CONFLICT));
     }
 
     @Test
-    @DisplayName("다음 Contributor 페이지가 실패하면 전체 조회를 GitHub 오류로 처리한다")
-    void Contributor_후속_페이지_실패() {
+    @DisplayName("다음 협업자 페이지가 실패하면 전체 조회를 GitHub 오류로 처리한다")
+    void 협업자_후속_페이지_실패() {
         // given
         matchingInstallation();
-        contributors(1, withSuccess("[{\"id\":11}]", MediaType.APPLICATION_JSON).header(HttpHeaders.LINK, NEXT_PAGE));
-        contributors(2, withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        collaborators(1, withSuccess("[{\"id\":11}]", MediaType.APPLICATION_JSON).header(HttpHeaders.LINK, NEXT_PAGE));
+        collaborators(2, withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
         // when / then
-        assertThatThrownBy(() -> repositoryService.listContributorGithubIds("21"))
+        assertThatThrownBy(() -> repositoryService.listCollaboratorGithubIds("21"))
                 .isInstanceOfSatisfying(CustomException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(GithubErrorCode.GITHUB_API_UNAVAILABLE));
     }
@@ -143,8 +144,8 @@ class GithubContributorLookupTest {
                         """.formatted(repositoryId, fullName, fullName), MediaType.APPLICATION_JSON));
     }
 
-    private void contributors(int page, ResponseCreator response) {
-        github.expect(requestTo(API + "/repos/team/renamed/contributors?per_page=100&page=" + page))
+    private void collaborators(int page, ResponseCreator response) {
+        github.expect(requestTo(API + "/repos/team/renamed/collaborators?affiliation=direct&per_page=100&page=" + page))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + INSTALLATION_TOKEN))
                 .andRespond(response);

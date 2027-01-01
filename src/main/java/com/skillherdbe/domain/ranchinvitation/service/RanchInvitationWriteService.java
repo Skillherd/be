@@ -96,13 +96,13 @@ public class RanchInvitationWriteService {
      * Ranch 행을 잠그고 현재 멤버십과 유효한 초대를 확인해 신규 초대 대상에게 초대를 생성한다.
      * @param requesterId 인증된 Skillherd 회원 ID
      * @param ranchId 초대 대상 Ranch ID
-     * @param githubRepositoryId Contributor 조회에 사용한 GitHub 저장소 ID
-     * @param contributorGithubIds GitHub에서 조회한 Contributor 계정 ID 집합
-     * @return 생성한 초대 목록과 Contributor 분류 집계
+     * @param githubRepositoryId 협업자 조회에 사용한 GitHub 저장소 ID
+     * @param collaboratorGithubIds GitHub에서 조회한 직접 협업자 계정 ID 집합
+     * @return 생성한 초대 목록과 협업자 분류 집계
      */
     @Transactional
     public RanchInvitationBatchCreateResDto createBatchInvitation(
-            Long requesterId, Long ranchId, String githubRepositoryId, Set<Long> contributorGithubIds
+            Long requesterId, Long ranchId, String githubRepositoryId, Set<Long> collaboratorGithubIds
     ) {
         log.info("[RanchInvitationWriteService] Ranch 초대 일괄 생성 | createBatchInvitation() - START | ranchId: {}",
                 ranchId);
@@ -117,14 +117,14 @@ public class RanchInvitationWriteService {
         LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
 
         /*
-         * 2. 가입한 Contributor를 대조해 현재 팀원, 유효한 초대를 받은 회원, 새 초대 대상으로 분류한다.
+         * 2. 가입한 협업자를 현재 팀원, 유효한 초대를 받은 회원, 새 초대 대상으로 분류한다.
          */
-        List<Member> contributors = contributorGithubIds.isEmpty()
-                ? List.of() : memberRepository.findAllByGithubIdIn(contributorGithubIds);
-        List<Long> contributorMemberIds = contributors.stream().map(Member::getId).toList();
-        Set<Long> alreadyMembers = contributorMemberIds.isEmpty()
-                ? Set.of() : memberRanchRepository.findExistingMemberIds(ranchId, contributorMemberIds);
-        List<Member> nonMembers = contributors.stream()
+        List<Member> collaborators = collaboratorGithubIds.isEmpty()
+                ? List.of() : memberRepository.findAllByGithubIdIn(collaboratorGithubIds);
+        List<Long> collaboratorMemberIds = collaborators.stream().map(Member::getId).toList();
+        Set<Long> alreadyMembers = collaboratorMemberIds.isEmpty()
+                ? Set.of() : memberRanchRepository.findExistingMemberIds(ranchId, collaboratorMemberIds);
+        List<Member> nonMembers = collaborators.stream()
                 .filter(member -> !alreadyMembers.contains(member.getId())).toList();
         List<Long> nonMemberIds = nonMembers.stream().map(Member::getId).toList();
         Set<Long> alreadyInvited = nonMemberIds.isEmpty()
@@ -141,7 +141,7 @@ public class RanchInvitationWriteService {
                     .map(target -> RanchInvitation.create(ranch, inviter, target, RanchRole.MEMBER, now)).toList();
             created = invitationRepository.saveAll(invitations);
         }
-        int unregistered = contributorGithubIds.size() - contributors.size();
+        int unregistered = collaboratorGithubIds.size() - collaborators.size();
         RanchInvitationBatchCreateResDto result = invitationMapper.toBatchCreateResDto(
                 created, alreadyMembers.size(), alreadyInvited.size(), unregistered);
 

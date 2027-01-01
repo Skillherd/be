@@ -77,22 +77,22 @@ public class GithubRepositoryService {
     }
 
     /**
-     * Ranch에 연결된 앱 설치 범위에서 저장소를 찾고 Contributor의 GitHub 계정 ID를 조회한다.
+     * Ranch에 연결된 앱 설치 범위에서 저장소를 찾고 직접 협업자의 GitHub 계정 ID를 조회한다.
      * @param githubRepositoryId Ranch에 저장된 GitHub 저장소 ID
-     * @return 조회한 Contributor의 GitHub 계정 ID 집합
+     * @return 조회한 직접 협업자의 GitHub 계정 ID 집합
      */
-    public Set<Long> listContributorGithubIds(String githubRepositoryId) {
-        log.info("[GithubRepositoryService] 연결 저장소 Contributor 조회 | listContributorGithubIds() - START | repositoryId: {}",
+    public Set<Long> listCollaboratorGithubIds(String githubRepositoryId) {
+        log.info("[GithubRepositoryService] 연결 저장소 협업자 조회 | listCollaboratorGithubIds() - START | repositoryId: {}",
                 githubRepositoryId);
 
         /*
-         * 1. 연결된 저장소의 현재 이름과 접근 가능한 설치 토큰으로 Contributor를 조회한다.
+         * 1. 연결된 저장소의 현재 이름과 접근 가능한 설치 토큰으로 직접 협업자를 조회한다.
          */
         InstalledRepository repository = findInstalledRepository(githubRepositoryId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.CONFLICT));
-        Set<Long> githubIds = githubAppClient.listContributors(repository.installationToken(), repository.fullName());
+        Set<Long> githubIds = githubAppClient.listCollaborators(repository.installationToken(), repository.fullName());
 
-        log.info("[GithubRepositoryService] 연결 저장소 Contributor 조회 | listContributorGithubIds() - END | count: {}",
+        log.info("[GithubRepositoryService] 연결 저장소 협업자 조회 | listCollaboratorGithubIds() - END | count: {}",
                 githubIds.size());
         return githubIds;
     }

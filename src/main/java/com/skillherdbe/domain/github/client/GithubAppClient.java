@@ -84,23 +84,23 @@ public class GithubAppClient {
     }
 
     /**
-     * 연결된 GitHub 저장소에서 계정을 식별할 수 있는 Contributor ID를 모두 조회한다.
+     * 연결된 GitHub 저장소에 직접 접근 권한이 있는 협업자의 계정 ID를 모두 조회한다.
      * @param installationToken 해당 저장소에 접근할 수 있는 GitHub App 설치 토큰
      * @param fullName GitHub에서 조회한 owner/repo 형식의 저장소 이름
      * @return 양의 GitHub 계정 ID를 중복 제거한 집합
      */
-    public Set<Long> listContributors(String installationToken, String fullName) {
-        log.debug("[GithubAppClient] 저장소 Contributor 조회 | listContributors() - START | repository: {}", fullName);
+    public Set<Long> listCollaborators(String installationToken, String fullName) {
+        log.debug("[GithubAppClient] 저장소 협업자 조회 | listCollaborators() - START | repository: {}", fullName);
         int separator = fullName.indexOf('/');
         String owner = fullName.substring(0, separator);
         String repository = fullName.substring(separator + 1);
-        List<Contributor> contributors = collectPages(
-                page -> getContributorPage(installationToken, owner, repository, page), Arrays::asList);
-        Set<Long> githubIds = contributors.stream()
-                .map(Contributor::id)
+        List<Collaborator> collaborators = collectPages(
+                page -> getCollaboratorPage(installationToken, owner, repository, page), Arrays::asList);
+        Set<Long> githubIds = collaborators.stream()
+                .map(Collaborator::id)
                 .filter(GithubAppClient::isPositive)
                 .collect(Collectors.toUnmodifiableSet());
-        log.debug("[GithubAppClient] 저장소 Contributor 조회 | listContributors() - END | count: {}", githubIds.size());
+        log.debug("[GithubAppClient] 저장소 협업자 조회 | listCollaborators() - END | count: {}", githubIds.size());
         return githubIds;
     }
 
@@ -170,16 +170,17 @@ public class GithubAppClient {
         return exchange(request, bodyType, false);
     }
 
-    private ResponseEntity<Contributor[]> getContributorPage(
+    private ResponseEntity<Collaborator[]> getCollaboratorPage(
             String installationToken, String owner, String repository, int page
     ) {
         RequestHeadersSpec<?> request = restClient.get()
-                .uri(builder -> builder.path("/repos/{owner}/{repo}/contributors")
+                .uri(builder -> builder.path("/repos/{owner}/{repo}/collaborators")
+                        .queryParam("affiliation", "direct")
                         .queryParam("per_page", GITHUB_PAGE_SIZE)
                         .queryParam("page", page)
                         .build(owner, repository))
                 .headers(headers -> headers.setBearerAuth(installationToken));
-        ResponseEntity<Contributor[]> response = exchange(request, Contributor[].class, true, new Contributor[0]);
+        ResponseEntity<Collaborator[]> response = exchange(request, Collaborator[].class, true);
         if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
             throw new CustomException(CommonErrorCode.CONFLICT);
         }
@@ -204,11 +205,6 @@ public class GithubAppClient {
     }
 
     private <T> ResponseEntity<T> exchange(RequestHeadersSpec<?> request, Class<T> bodyType, boolean allowNotFound) {
-        return exchange(request, bodyType, allowNotFound, null);
-    }
-
-    private <T> ResponseEntity<T> exchange(RequestHeadersSpec<?> request, Class<T> bodyType, boolean allowNotFound,
-            T noContentBody) {
         try {
             return request.exchange((httpRequest, response) -> {
                 HttpStatusCode status = response.getStatusCode();
@@ -220,7 +216,7 @@ public class GithubAppClient {
                     throw new CustomException(GithubErrorCode.GITHUB_API_UNAVAILABLE);
                 }
 
-                T body = status.value() == HttpStatus.NO_CONTENT.value() ? noContentBody : response.bodyTo(bodyType);
+                T body = response.bodyTo(bodyType);
                 if (body == null) {
                     throw invalidResponse();
                 }
@@ -267,7 +263,7 @@ public class GithubAppClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Contributor(Long id) {
+    private record Collaborator(Long id) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

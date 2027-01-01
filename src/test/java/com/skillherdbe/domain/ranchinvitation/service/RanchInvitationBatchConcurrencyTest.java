@@ -88,19 +88,19 @@ class RanchInvitationBatchConcurrencyTest {
 
     private Member owner;
     private Member otherOwner;
-    private Member contributor;
+    private Member collaborator;
     private Ranch ranch;
 
     @BeforeEach
     void saveMembersAndRanch() {
         owner = saveMember(memberRepository, 7321L, "batch-race-owner");
         otherOwner = saveMember(memberRepository, 7322L, "batch-race-other-owner");
-        contributor = saveMember(memberRepository, 7323L, "batch-race-contributor");
+        collaborator = saveMember(memberRepository, 7323L, "batch-race-collaborator");
         ranch = saveRanch(ranchRepository, "일괄 초대 경합 Ranch", null);
         saveMembership(jdbcTemplate, ranch.getId(), owner.getId(), RanchRole.OWNER);
         saveMembership(jdbcTemplate, ranch.getId(), otherOwner.getId(), RanchRole.OWNER);
-        given(githubRepositoryService.listContributorGithubIds(ranch.getGithubRepositoryId()))
-                .willReturn(Set.of(contributor.getGithubId()));
+        given(githubRepositoryService.listCollaboratorGithubIds(ranch.getGithubRepositoryId()))
+                .willReturn(Set.of(collaborator.getGithubId()));
     }
 
     @AfterEach
@@ -108,12 +108,12 @@ class RanchInvitationBatchConcurrencyTest {
         jdbcTemplate.update("DELETE FROM ranch_invitations WHERE ranch_id = ?", ranch.getId());
         jdbcTemplate.update("DELETE FROM member_ranches WHERE ranch_id = ?", ranch.getId());
         ranchRepository.deleteAllByIdInBatch(List.of(ranch.getId()));
-        memberRepository.deleteAllByIdInBatch(List.of(owner.getId(), otherOwner.getId(), contributor.getId()));
+        memberRepository.deleteAllByIdInBatch(List.of(owner.getId(), otherOwner.getId(), collaborator.getId()));
     }
 
     @Test
-    @DisplayName("같은 Contributor를 동시에 일괄 초대하면 선행 배치 한 건만 새 초대를 생성한다")
-    void 동일_Contributor_일괄_초대_경합_한_건만_생성() throws Exception {
+    @DisplayName("같은 협업자를 동시에 일괄 초대하면 선행 배치 한 건만 새 초대를 생성한다")
+    void 동일_협업자_일괄_초대_경합_한_건만_생성() throws Exception {
         // when
         ConcurrentResponses responses = importWhileRanchLocked(importContributors(), status().isOk());
 
@@ -132,7 +132,7 @@ class RanchInvitationBatchConcurrencyTest {
         MockHttpServletRequestBuilder singleInvite = post(INVITATIONS, ranch.getId())
                 .header(HttpHeaders.AUTHORIZATION, bearer(owner))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"role\": \"MEMBER\", \"targetMemberId\": %d}".formatted(contributor.getId()));
+                .content("{\"role\": \"MEMBER\", \"targetMemberId\": %d}".formatted(collaborator.getId()));
 
         // when
         ConcurrentResponses responses = importWhileRanchLocked(singleInvite, status().isCreated());
@@ -145,13 +145,13 @@ class RanchInvitationBatchConcurrencyTest {
     }
 
     @Test
-    @DisplayName("GitHub 응답을 기다리는 동안 초대를 수락한 Contributor는 현재 Ranch 팀원으로 집계한다")
+    @DisplayName("GitHub 응답을 기다리는 동안 초대를 수락한 협업자는 현재 Ranch 팀원으로 집계한다")
     void GitHub_조회_중_기존_초대_수락_팀원_제외() throws Exception {
         // given
-        long invitationId = invitationRepository.saveAndFlush(RanchInvitation.create(ranch, owner, contributor,
+        long invitationId = invitationRepository.saveAndFlush(RanchInvitation.create(ranch, owner, collaborator,
                 RanchRole.MEMBER, UtcLocalDateTimeConverter.nowTruncatedToMicros(clock))).getId();
         MockHttpServletRequestBuilder accept = post("/api/v1/ranch-invitations/accept")
-                .header(HttpHeaders.AUTHORIZATION, bearer(contributor))
+                .header(HttpHeaders.AUTHORIZATION, bearer(collaborator))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"invitationId\": %d}".formatted(invitationId));
 
@@ -227,11 +227,11 @@ class RanchInvitationBatchConcurrencyTest {
     ) throws Exception {
         CompletableFuture<Boolean> githubTransactionActive = new CompletableFuture<>();
         CountDownLatch allowGithubResponse = new CountDownLatch(1);
-        given(githubRepositoryService.listContributorGithubIds(ranch.getGithubRepositoryId())).willAnswer(ignored -> {
+        given(githubRepositoryService.listCollaboratorGithubIds(ranch.getGithubRepositoryId())).willAnswer(ignored -> {
             githubTransactionActive.complete(TransactionSynchronizationManager.isActualTransactionActive());
             assertThat(allowGithubResponse.await(2 * WAIT_SECONDS, TimeUnit.SECONDS))
-                    .as("GitHub Contributor 응답 허용 신호").isTrue();
-            return Set.of(contributor.getGithubId());
+                    .as("GitHub 협업자 응답 허용 신호").isTrue();
+            return Set.of(collaborator.getGithubId());
         });
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {

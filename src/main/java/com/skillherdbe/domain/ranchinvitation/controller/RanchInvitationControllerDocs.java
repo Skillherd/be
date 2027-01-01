@@ -133,9 +133,9 @@ public interface RanchInvitationControllerDocs {
             @RequestParam("githubLogin") @NotBlank String githubLogin
     );
 
-    @Operation(summary = "GitHub Contributor 일괄 초대", description = """
+    @Operation(summary = "GitHub 저장소 협업자 일괄 초대", description = """
             ### 1. API 역할
-            Ranch OWNER가 연결된 GitHub 저장소의 Contributor 중 초대 가능한 Skillherd 회원에게 MEMBER 초대를 생성합니다.
+            Ranch OWNER가 연결된 GitHub 저장소에 직접 접근 권한이 있는 협업자에게 MEMBER 초대를 생성합니다.
             GitHub 계정 ID로 회원을 찾고, 기존 팀원과 수락 가능한 초대가 있는 회원을 제외합니다.
             ### 2. Request Header
             Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다.
@@ -154,7 +154,7 @@ public interface RanchInvitationControllerDocs {
             isRefused, refusedAt이 포함됩니다. 시각은 ISO 8601 UTC 형식이며 아직 발생하지 않은 상태 시각은 null입니다.
             data.counts는 created, alreadyMembers, alreadyInvited, unregistered를 반환합니다.
             """)
-    @ApiResponse(responseCode = "200", description = "GitHub Contributor 일괄 초대 처리 성공", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "GitHub 저장소 협업자 일괄 초대 처리 성공", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", description = "대상 Ranch ID가 유효하지 않음",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = GlobalResponse.class)))
@@ -171,7 +171,7 @@ public interface RanchInvitationControllerDocs {
     @ApiResponse(responseCode = "409", description = "접근 가능한 GitHub 저장소 연결과 충돌",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = GlobalResponse.class)))
-    @ApiResponse(responseCode = "500", description = "Contributor 일괄 초대 중 내부 오류",
+    @ApiResponse(responseCode = "500", description = "GitHub 저장소 협업자 일괄 초대 중 내부 오류",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = GlobalResponse.class)))
     @ApiResponse(responseCode = "502", description = "GitHub API 호출 또는 응답 처리 실패",
