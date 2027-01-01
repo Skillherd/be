@@ -2,19 +2,27 @@ package com.skillherdbe.domain.ranchinvitation.service;
 
 import com.skillherdbe.domain.member.entity.Member;
 import com.skillherdbe.domain.member.repository.MemberRepository;
+import com.skillherdbe.domain.ranch.entity.MemberRanch;
 import com.skillherdbe.domain.ranch.entity.Ranch;
+import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.MemberRanchRepository;
 import com.skillherdbe.domain.ranch.service.RanchWriteService;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationAcceptResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateReqDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationRefuseResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationWatchResDto;
 import com.skillherdbe.domain.ranchinvitation.entity.RanchInvitation;
+import com.skillherdbe.domain.ranchinvitation.exception.RanchInvitationErrorCode;
 import com.skillherdbe.domain.ranchinvitation.mapper.RanchInvitationMapper;
+import com.skillherdbe.domain.ranchinvitation.repository.RanchInvitationAccessRow;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInvitationRepository;
 import com.skillherdbe.global.entity.UtcLocalDateTimeConverter;
 import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -54,15 +62,15 @@ public class RanchInvitationWriteService {
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
 
         /*
-         * 2. 락을 유지하면서 기존 참여 또는 유효한 미수락 초대가 있는지 확인한다.
+         * 2. 락을 유지하면서 기존 참여 또는 유효한 미처리 초대가 있는지 확인한다.
          *    같은 시각을 만료 판정과 생성에 사용하고 DB의 마이크로초 정밀도에 맞춘다.
          */
         if (memberRanchRepository.findRoleByRanchIdAndMemberId(ranchId, targetMemberId).isPresent()) {
             throw new CustomException(CommonErrorCode.CONFLICT);
         }
         LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
-        // 초대 수락 api에도 Ranch Row Lock을 걸거라서 PostgreSQL의 READ COMMITTED로 인한 영속성 컨텍스트와의 불일치는 걱정하지 않아도 된다.
-        if (invitationRepository.existsByRanch_IdAndTargetMember_IdAndAcceptedFalseAndExpiresAtAfter(
+        // 수락과 거절도 같은 Ranch 행을 잠그므로 락을 획득한 뒤 기존 초대 상태를 조회한다.
+        if (invitationRepository.existsByRanch_IdAndTargetMember_IdAndAcceptedFalseAndRefusedFalseAndExpiresAtAfter(
                 ranchId, targetMemberId, now)) {
             throw new CustomException(CommonErrorCode.CONFLICT);
         }
@@ -78,5 +86,150 @@ public class RanchInvitationWriteService {
         log.info("[RanchInvitationWriteService] Ranch 초대 생성 | createInvitation() - END | invitationId: {}",
                 result.invitationId());
         return result;
+    }
+
+    /**
+     * 초대 대상 회원의 최초 조회 시각을 기록하고 재조회 시 같은 시각을 반환한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param invitationId 읽음 처리할 초대 ID
+     * @return 초대 ID와 읽음 상태 및 최초 조회 시각
+     */
+    @Transactional
+    public RanchInvitationWatchResDto watchInvitation(Long memberId, Long invitationId) {
+        log.info("[RanchInvitationWriteService] Ranch 초대 읽음 처리 | watchInvitation() - START | invitationId: {}",
+                invitationId);
+
+        /*
+         * 1. Ranch 행을 잠근 뒤 읽음 처리하고 최초 조회 시각을 응답에 담는다.
+         */
+        RanchInvitation invitation = findTargetInvitationForUpdate(memberId, invitationId);
+        invitation.markWatched(UtcLocalDateTimeConverter.nowTruncatedToMicros(clock));
+        RanchInvitationWatchResDto result = invitationMapper.toWatchResDto(invitation);
+
+        log.info("[RanchInvitationWriteService] Ranch 초대 읽음 처리 | watchInvitation() - END | invitationId: {}",
+                result.invitationId());
+        return result;
+    }
+
+    /**
+     * 초대 대상 회원을 Ranch에 등록하고 수락 시각을 반환한다.
+     * 재요청 시 현재 Ranch 역할과 최초 수락 시각을 반환한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param invitationId 수락할 초대 ID
+     * @return 수락 시각과 Ranch 참여 정보
+     */
+    @Transactional
+    public RanchInvitationAcceptResDto acceptInvitation(Long memberId, Long invitationId) {
+        log.info("[RanchInvitationWriteService] Ranch 초대 수락 | acceptInvitation() - START | invitationId: {}",
+                invitationId);
+
+        /*
+         * 1. Ranch 행을 잠근 뒤 초대 상태와 대상 회원의 현재 참여 여부를 확인한다.
+         */
+        RanchInvitation invitation = findTargetInvitationForUpdate(memberId, invitationId);
+        if (invitation.isRefused()) {
+            throw new CustomException(RanchInvitationErrorCode.ALREADY_PROCESSED);
+        }
+        Long ranchId = invitation.getRanch().getId();
+        Optional<RanchRole> currentRole = memberRanchRepository.findRoleByRanchIdAndMemberId(ranchId, memberId);
+
+        /*
+         * 2. 최초 수락만 멤버십을 등록한다. 이미 수락한 초대는 현재 참여 정보와 최초 수락 시각을 반환한다.
+         */
+        RanchRole role;
+        if (invitation.isAccepted()) {
+            role = currentRole.orElseThrow(() -> new CustomException(CommonErrorCode.CONFLICT));
+        } else {
+            LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
+            validateInvitationNotExpired(invitation, now);
+            if (currentRole.isPresent()) {
+                throw new CustomException(CommonErrorCode.CONFLICT);
+            }
+            invitation.markAccepted(now);
+            MemberRanch membership = memberRanchRepository.save(
+                    MemberRanch.create(invitation.getRanch(), invitation.getTargetMember(), invitation.getRole()));
+            role = membership.getRole();
+        }
+        RanchInvitationAcceptResDto result = invitationMapper.toAcceptResDto(invitation, role);
+
+        log.info("[RanchInvitationWriteService] Ranch 초대 수락 | acceptInvitation() - END | invitationId: {}",
+                result.invitationId());
+        return result;
+    }
+
+    /**
+     * 초대 대상 회원의 최초 거절 시각을 기록하고 재요청 시 같은 시각을 반환한다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param invitationId 거절할 초대 ID
+     * @return 초대 ID와 최초 거절 시각
+     */
+    @Transactional
+    public RanchInvitationRefuseResDto refuseInvitation(Long memberId, Long invitationId) {
+        log.info("[RanchInvitationWriteService] Ranch 초대 거절 | refuseInvitation() - START | invitationId: {}",
+                invitationId);
+
+        /*
+         * 1. 수락과 같은 Ranch 행을 잠그고 먼저 확정된 상태를 확인한다.
+         */
+        RanchInvitation invitation = findTargetInvitationForUpdate(memberId, invitationId);
+        if (invitation.isAccepted()) {
+            throw new CustomException(RanchInvitationErrorCode.ALREADY_PROCESSED);
+        }
+
+        /*
+         * 2. 최초 거절에만 만료 조건을 적용하고 거절 시각을 기록한다.
+         */
+        if (!invitation.isRefused()) {
+            LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
+            validateInvitationNotExpired(invitation, now);
+            invitation.markRefused(now);
+        }
+        RanchInvitationRefuseResDto result = invitationMapper.toRefuseResDto(invitation);
+
+        log.info("[RanchInvitationWriteService] Ranch 초대 거절 | refuseInvitation() - END | invitationId: {}",
+                result.invitationId());
+        return result;
+    }
+
+    /**
+     * 초대 대상을 확인하고 Ranch 행 락을 획득한 뒤 커밋된 초대 상태를 읽는다.
+     * @param memberId 인증된 Skillherd 회원 ID
+     * @param invitationId 처리할 초대 ID
+     * @return Ranch 행이 잠긴 상태에서 조회한 초대
+     */
+    private RanchInvitation findTargetInvitationForUpdate(Long memberId, Long invitationId) {
+        log.debug("[RanchInvitationWriteService] 초대 대상과 쓰기 락 확인 | findTargetInvitationForUpdate() - START | invitationId: {}",
+                invitationId);
+
+        /*
+         * 1. 대상 확인에 필요한 ID를 먼저 읽고, 초대 엔티티는 락 획득 뒤 조회한다.
+         */
+        RanchInvitationAccessRow access = invitationRepository.findAccessByInvitationId(invitationId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        if (!access.targetMemberId().equals(memberId)) {
+            throw new CustomException(CommonErrorCode.FORBIDDEN);
+        }
+        ranchWriteService.findRanchForUpdate(access.ranchId());
+        RanchInvitation invitation = invitationRepository.findById(invitationId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+
+        log.debug("[RanchInvitationWriteService] 초대 대상과 쓰기 락 확인 | findTargetInvitationForUpdate() - END | invitationId: {}",
+                invitationId);
+        return invitation;
+    }
+
+    /**
+     * 최초 수락 또는 거절 시점이 초대 유효기간 안인지 확인한다.
+     * @param invitation 처리할 Ranch 초대
+     * @param now Ranch 행 락 획득 뒤 읽은 현재 시각
+     */
+    private void validateInvitationNotExpired(RanchInvitation invitation, LocalDateTime now) {
+        log.debug("[RanchInvitationWriteService] 초대 만료 확인 | validateInvitationNotExpired() - START | invitationId: {}",
+                invitation.getId());
+        if (!invitation.getExpiresAt().isAfter(now)) {
+            throw new CustomException(CommonErrorCode.CONFLICT);
+        }
+        log.debug("[RanchInvitationWriteService] 초대 만료 확인 | validateInvitationNotExpired() - END | invitationId: {}",
+                invitation.getId());
     }
 }

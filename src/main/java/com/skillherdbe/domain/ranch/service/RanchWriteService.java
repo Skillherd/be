@@ -190,8 +190,7 @@ public class RanchWriteService {
     public Ranch findOwnedRanchForUpdate(Long memberId, Long ranchId) {
         log.debug("[RanchWriteService] Ranch 쓰기 권한 확인 | findOwnedRanchForUpdate() - START | ranchId: {}", ranchId);
 
-        Ranch ranch = ranchRepository.findByIdForUpdate(ranchId)
-                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        Ranch ranch = findRanchForUpdate(ranchId);
         RanchRole role = memberRanchRepository.findRoleByRanchIdAndMemberId(ranchId, memberId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
         if (role != RanchRole.OWNER) {
@@ -199,6 +198,20 @@ public class RanchWriteService {
         }
 
         log.debug("[RanchWriteService] Ranch 쓰기 권한 확인 | findOwnedRanchForUpdate() - END | ranchId: {}", ranchId);
+        return ranch;
+    }
+
+    /**
+     * 진행 중인 쓰기 트랜잭션에서 Ranch 행을 잠근다.
+     * @param ranchId 쓰기 락을 획득할 Ranch ID
+     * @return 쓰기 락을 획득한 Ranch
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Ranch findRanchForUpdate(Long ranchId) {
+        log.debug("[RanchWriteService] Ranch 쓰기 락 획득 | findRanchForUpdate() - START | ranchId: {}", ranchId);
+        Ranch ranch = ranchRepository.findByIdForUpdate(ranchId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        log.debug("[RanchWriteService] Ranch 쓰기 락 획득 | findRanchForUpdate() - END | ranchId: {}", ranchId);
         return ranch;
     }
 }

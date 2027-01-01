@@ -49,7 +49,11 @@ public class MemberRanch {
     }
 
     public static MemberRanch createOwner(Ranch ranch, Member member) {
-        return new MemberRanch(ranch, member, RanchRole.OWNER);
+        return create(ranch, member, RanchRole.OWNER);
+    }
+
+    public static MemberRanch create(Ranch ranch, Member member, RanchRole role) {
+        return new MemberRanch(ranch, member, role);
     }
 
     public void changeRole(RanchRole role) {

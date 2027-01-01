@@ -105,4 +105,25 @@ public class RanchInvitation {
     ) {
         return new RanchInvitation(ranch, invitedBy, targetMember, role, createdAt);
     }
+
+    /** 최초 읽음 시각을 기록한다. */
+    public void markWatched(LocalDateTime now) {
+        if (watched) {
+            return;
+        }
+        watched = true;
+        watchedAt = now;
+    }
+
+    /** 유효한 초대의 최초 수락 상태와 시각을 기록한다. */
+    public void markAccepted(LocalDateTime now) {
+        accepted = true;
+        acceptedAt = now;
+    }
+
+    /** 유효한 초대의 최초 거절 상태와 시각을 기록한다. */
+    public void markRefused(LocalDateTime now) {
+        refused = true;
+        refusedAt = now;
+    }
 }

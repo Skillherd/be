@@ -1,6 +1,10 @@
 package com.skillherdbe.domain.ranchinvitation.mapper;
 
+import com.skillherdbe.domain.ranch.entity.RanchRole;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationAcceptResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationRefuseResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationWatchResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto.Candidate;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto;
@@ -36,6 +40,35 @@ public class RanchInvitationMapper {
                 .isRefused(invitation.isRefused())
                 .refusedAt(invitation.getRefusedAt())
                 .build();
+    }
+
+    /**
+     * 초대의 읽음 상태와 최초 조회 시각을 API 응답으로 변환한다.
+     * @param invitation 읽음 처리한 Ranch 초대
+     * @return 초대 ID와 읽음 상태를 담은 응답
+     */
+    public RanchInvitationWatchResDto toWatchResDto(RanchInvitation invitation) {
+        return RanchInvitationWatchResDto.create(invitation.getId(), invitation.isWatched(), invitation.getWatchedAt());
+    }
+
+    /**
+     * 최초 수락 시각과 현재 Ranch 역할을 API 응답으로 변환한다.
+     * @param invitation 수락한 Ranch 초대
+     * @param role 회원의 현재 Ranch 역할
+     * @return 초대 수락 응답
+     */
+    public RanchInvitationAcceptResDto toAcceptResDto(RanchInvitation invitation, RanchRole role) {
+        return RanchInvitationAcceptResDto.create(invitation.getId(), invitation.getRanch().getId(),
+                invitation.getTargetMember().getId(), role, invitation.getAcceptedAt());
+    }
+
+    /**
+     * 최초 거절 시각을 API 응답으로 변환한다.
+     * @param invitation 거절한 Ranch 초대
+     * @return 초대 거절 응답
+     */
+    public RanchInvitationRefuseResDto toRefuseResDto(RanchInvitation invitation) {
+        return RanchInvitationRefuseResDto.create(invitation.getId(), invitation.getRefusedAt());
     }
 
     /**

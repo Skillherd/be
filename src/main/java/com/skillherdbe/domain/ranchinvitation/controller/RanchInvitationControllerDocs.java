@@ -32,7 +32,8 @@ public interface RanchInvitationControllerDocs {
     @Operation(summary = "Ranch 초대 생성", description = """
             ### 1. API 역할
             Ranch OWNER가 지정한 회원에게 24시간 동안 수락할 수 있는 초대를 보냅니다.
-            기존 팀원이거나 유효한 미수락 초대가 있으면 409를 반환합니다.
+            기존 팀원이거나 만료 전 미처리 초대가 있으면 409를 반환합니다.
+            대상 회원이 이전 초대를 거절한 뒤에는 새 초대를 보낼 수 있습니다.
             ### 2. Request Header
             Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다. Content-Type은 application/json입니다.
             ### 3. Path Variable
@@ -66,7 +67,7 @@ public interface RanchInvitationControllerDocs {
     @ApiResponse(responseCode = "404", description = "접근할 수 있는 Ranch 또는 초대 대상 회원이 없음",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = GlobalResponse.class)))
-    @ApiResponse(responseCode = "409", description = "이미 참여 중인 대상이거나 유효한 미수락 초대가 있음",
+    @ApiResponse(responseCode = "409", description = "이미 참여 중인 대상이거나 만료 전 미처리 초대가 있음",
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = GlobalResponse.class)))
     @ApiResponse(responseCode = "415", description = "지원하지 않는 요청 본문 형식",
