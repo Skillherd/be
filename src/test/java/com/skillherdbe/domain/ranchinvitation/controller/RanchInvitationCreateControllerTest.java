@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -53,6 +54,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RanchInvitationCreateControllerTest {
 
     private static final String ENDPOINT = "/api/v1/ranches/{ranchId}/invitations";
+    private static final String REFUSE_ENDPOINT = "/api/v1/ranch-invitations/refuse";
     private static final LocalDateTime CREATED_AT = LocalDateTime.parse("2026-12-30T09:00:00.123456");
     private static final Duration VALIDITY = Duration.ofHours(24);
 
@@ -268,6 +270,38 @@ class RanchInvitationCreateControllerTest {
     }
 
     @Test
+    @DisplayName("대상 회원이 초대를 거절하면 만료 전에도 OWNER가 새 초대를 보낼 수 있다")
+    void 거절_후_재초대_성공() throws Exception {
+        // given
+        MvcResult original = mockMvc.perform(request(ownerId, ranchId, body(RanchRole.MEMBER, targetId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long originalId = invitationId(original);
+        mockMvc.perform(patch(REFUSE_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(targetId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"invitationId\":%d}".formatted(originalId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isRefused").value(true));
+        RanchInvitationCreateResDto refused = savedInvitation(originalId);
+        assertThat(refused.expiresAt()).isAfter(CREATED_AT);
+
+        // when
+        MvcResult replacement = mockMvc.perform(request(ownerId, ranchId, body(RanchRole.MEMBER, targetId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.targetMemberId").value(targetId))
+                .andExpect(jsonPath("$.data.isAccepted").value(false))
+                .andExpect(jsonPath("$.data.isRefused").value(false))
+                .andExpect(jsonPath("$.data.refusedAt", nullValue()))
+                .andReturn();
+
+        // then
+        assertThat(invitationId(replacement)).isNotEqualTo(originalId);
+        assertThat(savedInvitation(originalId)).isEqualTo(refused);
+        assertThat(invitationCount(ranchId)).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("JSON 이외의 요청 본문을 415로 거절한다")
     void 초대_생성_실패_본문_형식() throws Exception {
         // when / then
@@ -318,6 +352,11 @@ class RanchInvitationCreateControllerTest {
     private long invitationCount(long targetRanchId) {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ranch_invitations WHERE ranch_id = ?",
                 Long.class, targetRanchId);
+    }
+
+    private long invitationId(MvcResult result) {
+        return jsonMapper.readTree(result.getResponse().getContentAsByteArray())
+                .required("data").required("invitationId").longValue();
     }
 
     private MockHttpServletRequestBuilder request(long requesterId, Object requestedRanchId, String requestBody) {
