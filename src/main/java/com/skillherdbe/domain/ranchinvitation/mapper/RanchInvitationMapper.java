@@ -3,8 +3,12 @@ package com.skillherdbe.domain.ranchinvitation.mapper;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto.Candidate;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto.InviterSummary;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto.RanchSummary;
 import com.skillherdbe.domain.ranchinvitation.entity.RanchInvitation;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInviteCandidateRow;
+import com.skillherdbe.domain.ranchinvitation.repository.RanchReceivedInvitationRow;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -44,5 +48,25 @@ public class RanchInvitationMapper {
                 .map(row -> new Candidate(row.memberId(), row.githubLogin(), row.name(), row.avatarUrl(), row.publicEmail()))
                 .toList();
         return RanchInviteCandidatesResDto.builder().candidates(candidates).build();
+    }
+
+    /**
+     * 받은 초대 조회 행을 Ranch와 발신자 정보가 포함된 목록 응답 항목으로 변환한다.
+     * @param row 받은 초대 조회 행
+     * @return 초대 기본 정보와 읽음·거절 상태를 담은 목록 항목
+     */
+    public RanchReceivedInvitationResDto toReceivedInvitationResDto(RanchReceivedInvitationRow row) {
+        return RanchReceivedInvitationResDto.builder()
+                .invitationId(row.invitationId())
+                .ranch(new RanchSummary(row.ranchId(), row.ranchName(), row.ranchDescription()))
+                .invitedBy(new InviterSummary(row.invitedByMemberId(), row.invitedByGithubLogin(), row.invitedByName()))
+                .role(row.role())
+                .createdAt(row.createdAt())
+                .expiresAt(row.expiresAt())
+                .isWatched(row.watched())
+                .watchedAt(row.watchedAt())
+                .isRefused(row.refused())
+                .refusedAt(row.refusedAt())
+                .build();
     }
 }

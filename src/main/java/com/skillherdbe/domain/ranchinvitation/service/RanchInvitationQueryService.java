@@ -2,15 +2,24 @@ package com.skillherdbe.domain.ranchinvitation.service;
 
 import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto;
 import com.skillherdbe.domain.ranchinvitation.mapper.RanchInvitationMapper;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInviteCandidateReadRepository;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInviteCandidateRow;
+import com.skillherdbe.domain.ranchinvitation.repository.RanchReceivedInvitationReadRepository;
+import com.skillherdbe.domain.ranchinvitation.repository.RanchReceivedInvitationRow;
+import com.skillherdbe.global.entity.UtcLocalDateTimeConverter;
 import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
+import com.skillherdbe.global.response.GlobalSliceResponse;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class RanchInvitationQueryService {
 
     private final RanchInviteCandidateReadRepository candidateRepository;
+    private final RanchReceivedInvitationReadRepository receivedInvitationRepository;
     private final RanchInvitationMapper invitationMapper;
+    private final Clock clock;
 
     /**
      * 대상 Ranch의 OWNER가 GitHub 사용자명으로 초대 후보를 검색한다.
@@ -56,6 +67,40 @@ public class RanchInvitationQueryService {
 
         log.info("[RanchInvitationQueryService] 초대 후보 검색 | searchInviteCandidates() - END | candidateCount: {}",
                 result.candidates().size());
+        return result;
+    }
+
+    /**
+     * 로그인 회원이 받은 Ranch 초대의 요청 페이지를 조회한다.
+     * @param memberId 인증된 초대 대상 회원 ID
+     * @param page 1부터 시작하는 페이지 번호
+     * @param size 페이지당 최대 초대 수
+     * @return 받은 초대 목록과 다음 페이지 유무
+     */
+    @Transactional(readOnly = true)
+    public GlobalSliceResponse<RanchReceivedInvitationResDto> listReceivedInvitations(Long memberId, int page, int size) {
+        log.info("[RanchInvitationQueryService] 받은 초대 조회 | listReceivedInvitations() - START | memberId: {}, page: {}, size: {}",
+                memberId, page, size);
+
+        /*
+         * 1. 페이지 번호를 변환하고 JPA가 지원하는 조회 오프셋 범위를 확인한다.
+         */
+        PageRequest pageable = PageRequest.of(page - 1, size);
+        if (pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new CustomException(CommonErrorCode.INVALID_REQUEST);
+        }
+
+        /*
+         * 2. UTC 기준 시각을 한 번 읽어 DB의 마이크로초 정밀도에 맞춘 뒤 페이지를 조회한다.
+         */
+        LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
+        Slice<RanchReceivedInvitationRow> invitations = receivedInvitationRepository.findReceivedInvitations(
+                memberId, now, pageable);
+        GlobalSliceResponse<RanchReceivedInvitationResDto> result =
+                GlobalSliceResponse.of(invitations, invitationMapper::toReceivedInvitationResDto);
+
+        log.info("[RanchInvitationQueryService] 받은 초대 조회 | listReceivedInvitations() - END | invitationCount: {}, hasNext: {}",
+                result.content().size(), result.hasNext());
         return result;
     }
 }
