@@ -1,6 +1,7 @@
 package com.skillherdbe.global.config;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +16,6 @@ public class JpaConfig {
 
     @Bean
     public DateTimeProvider auditingDateTimeProvider() {
-        return () -> Optional.of(Instant.now());
+        return () -> Optional.of(LocalDateTime.now(ZoneOffset.UTC));
     }
 }

@@ -12,6 +12,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -67,16 +69,32 @@ public class GithubRepositoryService {
         log.debug("[GithubRepositoryService] App 저장소 연결 확인 | isRepositoryConnected() - START | repositoryId: {}",
                 githubRepositoryId);
 
-        String appJwt = githubAppJwtProvider.createToken();
-        boolean connected = githubAppClient.listInstallationIds(appJwt).stream().anyMatch(installationId -> {
-            String installationToken = githubAppClient.createInstallationToken(appJwt, installationId);
-            return githubAppClient.listRepositories(installationToken).stream()
-                    .anyMatch(repository -> Long.toString(repository.repositoryId()).equals(githubRepositoryId));
-        });
+        boolean connected = findInstalledRepository(githubRepositoryId).isPresent();
 
         log.debug("[GithubRepositoryService] App 저장소 연결 확인 | isRepositoryConnected() - END | connected: {}",
                 connected);
         return connected;
+    }
+
+    /**
+     * Ranch에 연결된 앱 설치 범위에서 저장소를 찾고 직접 협업자의 GitHub 계정 ID를 조회한다.
+     * @param githubRepositoryId Ranch에 저장된 GitHub 저장소 ID
+     * @return 조회한 직접 협업자의 GitHub 계정 ID 집합
+     */
+    public Set<Long> listCollaboratorGithubIds(String githubRepositoryId) {
+        log.info("[GithubRepositoryService] 연결 저장소 협업자 조회 | listCollaboratorGithubIds() - START | repositoryId: {}",
+                githubRepositoryId);
+
+        /*
+         * 1. 연결된 저장소의 현재 이름과 접근 가능한 설치 토큰으로 직접 협업자를 조회한다.
+         */
+        InstalledRepository repository = findInstalledRepository(githubRepositoryId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.CONFLICT));
+        Set<Long> githubIds = githubAppClient.listCollaborators(repository.installationToken(), repository.fullName());
+
+        log.info("[GithubRepositoryService] 연결 저장소 협업자 조회 | listCollaboratorGithubIds() - END | count: {}",
+                githubIds.size());
+        return githubIds;
     }
 
     /**
@@ -116,5 +134,35 @@ public class GithubRepositoryService {
         log.debug("[GithubRepositoryService] 설치별 저장소 권한 확인 | findAccessibleRepositories() - END | count: {}",
                 result.size());
         return result;
+    }
+
+    /**
+     * 앱이 접근할 수 있는 설치 저장소를 GitHub 숫자 ID로 찾는다.
+     * @param githubRepositoryId Ranch에 저장된 GitHub 저장소 ID
+     * @return 현재 저장소 이름과 해당 설치 토큰
+     */
+    private Optional<InstalledRepository> findInstalledRepository(String githubRepositoryId) {
+        log.debug("[GithubRepositoryService] 설치 저장소 확인 | findInstalledRepository() - START | repositoryId: {}",
+                githubRepositoryId);
+
+        /*
+         * 1. 설치별 저장소 목록에서 저장된 ID가 일치하는 첫 저장소를 찾는다.
+         */
+        String appJwt = githubAppJwtProvider.createToken();
+        for (Long installationId : githubAppClient.listInstallationIds(appJwt)) {
+            String installationToken = githubAppClient.createInstallationToken(appJwt, installationId);
+            Optional<GithubRepositoryResDto> repository = githubAppClient.listRepositories(installationToken).stream()
+                    .filter(candidate -> Long.toString(candidate.repositoryId()).equals(githubRepositoryId))
+                    .findFirst();
+            if (repository.isPresent()) {
+                log.debug("[GithubRepositoryService] 설치 저장소 확인 | findInstalledRepository() - END | found: true");
+                return Optional.of(new InstalledRepository(repository.get().fullName(), installationToken));
+            }
+        }
+        log.debug("[GithubRepositoryService] 설치 저장소 확인 | findInstalledRepository() - END | found: false");
+        return Optional.empty();
+    }
+
+    private record InstalledRepository(String fullName, String installationToken) {
     }
 }

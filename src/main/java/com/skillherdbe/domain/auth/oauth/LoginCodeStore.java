@@ -7,7 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.WebUtils;
@@ -30,7 +31,8 @@ public class LoginCodeStore {
      */
     public void save(HttpSession session, String loginCode, Long memberId) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            PendingLoginCode pending = new PendingLoginCode(loginCode, memberId, authClock.instant().plus(LOGIN_CODE_TTL));
+            LocalDateTime now = LocalDateTime.ofInstant(authClock.instant(), ZoneOffset.UTC);
+            PendingLoginCode pending = new PendingLoginCode(loginCode, memberId, now.plus(LOGIN_CODE_TTL));
             session.setAttribute(SESSION_ATTRIBUTE, pending);
         }
     }
@@ -53,7 +55,8 @@ public class LoginCodeStore {
                 if (pending == null) {
                     throw new CustomException(CommonErrorCode.INVALID_REQUEST);
                 }
-                if (!pending.expiresAt().isAfter(authClock.instant())) {
+                LocalDateTime now = LocalDateTime.ofInstant(authClock.instant(), ZoneOffset.UTC);
+                if (!pending.expiresAt().isAfter(now)) {
                     session.removeAttribute(SESSION_ATTRIBUTE);
                     throw new CustomException(CommonErrorCode.INVALID_REQUEST);
                 }
@@ -70,6 +73,6 @@ public class LoginCodeStore {
         }
     }
 
-    private record PendingLoginCode(String code, Long memberId, Instant expiresAt) {
+    private record PendingLoginCode(String code, Long memberId, LocalDateTime expiresAt) {
     }
 }

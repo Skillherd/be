@@ -27,7 +27,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
@@ -78,7 +79,7 @@ class GithubAuthFlowTest {
     private static final String GITHUB_ACCESS_TOKEN = "github-access-token";
     private static final GithubUserResDto GITHUB_PROFILE = new GithubUserResDto(
             98_765L, "octocat", "GitHub User", "https://example.com/avatar.png", "octocat@example.com");
-    private static final Instant LOGIN_TIME = Instant.parse("2026-01-01T00:00:00Z");
+    private static final LocalDateTime LOGIN_TIME = LocalDateTime.parse("2026-01-01T00:00:00");
     private static final int CONCURRENT_REQUESTS = 5;
     private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(30);
 
@@ -116,7 +117,7 @@ class GithubAuthFlowTest {
 
     @BeforeEach
     void setLoginTime() {
-        given(authClock.instant()).willReturn(LOGIN_TIME);
+        given(authClock.instant()).willReturn(LOGIN_TIME.toInstant(ZoneOffset.UTC));
     }
 
     @AfterEach
@@ -245,7 +246,7 @@ class GithubAuthFlowTest {
     void 만료된_state_실패() throws Exception {
         // given
         LoginAttempt attempt = startLogin();
-        given(authClock.instant()).willReturn(LOGIN_TIME.plus(githubProperties.attemptTtl()));
+        given(authClock.instant()).willReturn(LOGIN_TIME.plus(githubProperties.attemptTtl()).toInstant(ZoneOffset.UTC));
 
         // when
         HttpResponse<String> response = send(callbackRequest(attempt, attempt.sessionId()));
@@ -342,7 +343,7 @@ class GithubAuthFlowTest {
         // given
         PendingExchange pending = loginWithGithub();
         Long memberId = findGithubMember().getId();
-        given(authClock.instant()).willReturn(LOGIN_TIME.plusSeconds(60).minusNanos(1));
+        given(authClock.instant()).willReturn(LOGIN_TIME.plusSeconds(60).minusNanos(1).toInstant(ZoneOffset.UTC));
 
         // when
         HttpResponse<String> response = exchange(pending);
@@ -429,7 +430,7 @@ class GithubAuthFlowTest {
     void 만료된_로그인_코드_교환_실패() throws Exception {
         // given
         PendingExchange pending = loginWithGithub();
-        given(authClock.instant()).willReturn(LOGIN_TIME.plusSeconds(60));
+        given(authClock.instant()).willReturn(LOGIN_TIME.plusSeconds(60).toInstant(ZoneOffset.UTC));
 
         // when
         HttpResponse<String> response = exchange(pending);

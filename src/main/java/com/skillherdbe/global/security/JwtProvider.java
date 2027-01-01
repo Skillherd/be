@@ -11,7 +11,8 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
@@ -77,13 +78,13 @@ public class JwtProvider {
         Assert.isTrue(userId != null && userId > 0, "회원 식별자는 양수여야 합니다.");
         Assert.notEmpty(authorities, "회원 권한이 필요합니다.");
         Assert.isTrue(authorities.stream().allMatch(this::isValidAuthority), "회원 권한 형식을 확인해 주세요.");
-        Instant issuedAt = Instant.now();
+        LocalDateTime issuedAt = LocalDateTime.now(ZoneOffset.UTC);
         return Jwts.builder()
                 .issuer(issuer)
                 .subject(userId.toString())
                 .id(UUID.randomUUID().toString())
-                .issuedAt(Date.from(issuedAt))
-                .expiration(Date.from(issuedAt.plus(accessTokenExpiration)))
+                .issuedAt(Date.from(issuedAt.toInstant(ZoneOffset.UTC)))
+                .expiration(Date.from(issuedAt.plus(accessTokenExpiration).toInstant(ZoneOffset.UTC)))
                 .claim(TOKEN_TYPE, ACCESS_TOKEN)
                 .claim(AUTHORITIES, authorities.stream().distinct().toList())
                 .signWith(secretKey, Jwts.SIG.HS256)

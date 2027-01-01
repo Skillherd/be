@@ -28,7 +28,7 @@ JWT 키는 32바이트 이상의 난수를 Base64로 인코딩한 값입니다. 
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 ```
 
-`local`은 JPA `update`를, `dev`는 `validate`를 기본으로 사용합니다. `dev`에서는 DB 접속 정보와 `CORS_ALLOWED_ORIGINS`를 지정하고, 시작 전에 아직 적용하지 않은 DDL을 [회원](db/migrations/001_create_members.sql), [Ranch·멤버십](db/migrations/002_create_ranches_and_member_ranches.sql), [Ranch 초대](db/migrations/003_create_ranch_invitations.sql) 순서로 적용합니다.
+`local`은 JPA `update`를, `dev`는 `validate`를 기본으로 사용합니다. `dev`에서는 DB 접속 정보와 `CORS_ALLOWED_ORIGINS`를 지정하고, 시작 전에 아직 적용하지 않은 DDL을 [회원](db/migrations/001_create_members.sql), [Ranch·멤버십](db/migrations/002_create_ranches_and_member_ranches.sql), [Ranch 초대](db/migrations/003_create_ranch_invitations.sql), [Ranch 초대 상태 변경](db/migrations/004_update_ranch_invitations.sql), [Ranch 초대 거절 상태 추가](db/migrations/005_add_ranch_invitation_refusal.sql) 순서로 적용합니다. 기존 `local` DB에 `token_hash`가 있다면 백엔드 시작 전에 `004`를 적용합니다.
 
 ## Docker Desktop으로 로컬 실행
 

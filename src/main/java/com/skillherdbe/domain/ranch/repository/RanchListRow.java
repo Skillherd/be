@@ -1,7 +1,7 @@
 package com.skillherdbe.domain.ranch.repository;
 
 import com.skillherdbe.domain.ranch.entity.RanchRole;
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 public record RanchListRow(
         Long ranchId,
@@ -10,7 +10,7 @@ public record RanchListRow(
         String githubRepositoryName,
         String githubRepositoryUrl,
         RanchRole myRole,
-        Instant updatedAt,
+        LocalDateTime updatedAt,
         long totalCount
 ) {
 }

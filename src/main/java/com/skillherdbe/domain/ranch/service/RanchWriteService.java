@@ -21,6 +21,7 @@ import com.skillherdbe.global.exception.CustomException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
@@ -180,15 +181,16 @@ public class RanchWriteService {
 
     /**
      * Ranch 쓰기 락을 획득한 다음 요청자가 OWNER인지 검증한다.
+     * 팀원 권한 변경도 같은 Ranch 행을 잠그므로, 락을 획득한 뒤 역할을 조회해 먼저 커밋된 권한 변경을 반영한다.
      * @param memberId 인증된 Skillherd 회원 ID
      * @param ranchId 쓰기 락을 획득할 Ranch ID
      * @return 요청자가 관리할 수 있는 Ranch
      */
-    private Ranch findOwnedRanchForUpdate(Long memberId, Long ranchId) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Ranch findOwnedRanchForUpdate(Long memberId, Long ranchId) {
         log.debug("[RanchWriteService] Ranch 쓰기 권한 확인 | findOwnedRanchForUpdate() - START | ranchId: {}", ranchId);
 
-        Ranch ranch = ranchRepository.findByIdForUpdate(ranchId)
-                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        Ranch ranch = findRanchForUpdate(ranchId);
         RanchRole role = memberRanchRepository.findRoleByRanchIdAndMemberId(ranchId, memberId)
                 .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
         if (role != RanchRole.OWNER) {
@@ -196,6 +198,20 @@ public class RanchWriteService {
         }
 
         log.debug("[RanchWriteService] Ranch 쓰기 권한 확인 | findOwnedRanchForUpdate() - END | ranchId: {}", ranchId);
+        return ranch;
+    }
+
+    /**
+     * 진행 중인 쓰기 트랜잭션에서 Ranch 행을 잠근다.
+     * @param ranchId 쓰기 락을 획득할 Ranch ID
+     * @return 쓰기 락을 획득한 Ranch
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Ranch findRanchForUpdate(Long ranchId) {
+        log.debug("[RanchWriteService] Ranch 쓰기 락 획득 | findRanchForUpdate() - START | ranchId: {}", ranchId);
+        Ranch ranch = ranchRepository.findByIdForUpdate(ranchId)
+                .orElseThrow(() -> new CustomException(CommonErrorCode.NOT_FOUND));
+        log.debug("[RanchWriteService] Ranch 쓰기 락 획득 | findRanchForUpdate() - END | ranchId: {}", ranchId);
         return ranch;
     }
 }

@@ -36,7 +36,7 @@ class RanchListControllerTest {
     private static final String ENDPOINT = "/api/v1/ranches";
     private static final String REPOSITORY_NAME = "example-team/hackathon";
     private static final String REPOSITORY_URL = "https://github.com/example-team/hackathon";
-    private static final OffsetDateTime UPDATED_AT = OffsetDateTime.parse("2026-12-26T09:00:00Z");
+    private static final OffsetDateTime UPDATED_AT = OffsetDateTime.parse("2026-12-26T18:00:00+09:00");
 
     @Autowired
     private MockMvc mockMvc;

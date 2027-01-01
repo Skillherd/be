@@ -9,7 +9,8 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -72,10 +73,11 @@ class JwtProviderTest {
     @DisplayName("만료된 토큰을 별도의 오류 코드로 거절한다")
     void 인증_실패_만료된_토큰() {
         // given
+        LocalDateTime issuedAt = LocalDateTime.parse("2020-01-01T00:00:00");
         String token = Jwts.builder()
                 .issuer("skillherd-test").subject("7")
-                .issuedAt(Date.from(Instant.parse("2020-01-01T00:00:00Z")))
-                .expiration(Date.from(Instant.parse("2020-01-01T00:30:00Z")))
+                .issuedAt(Date.from(issuedAt.toInstant(ZoneOffset.UTC)))
+                .expiration(Date.from(issuedAt.plusMinutes(30).toInstant(ZoneOffset.UTC)))
                 .claim("token_type", "access").claim("authorities", List.of("ROLE_USER"))
                 .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET)), Jwts.SIG.HS256)
                 .compact();
@@ -100,10 +102,11 @@ class JwtProviderTest {
     @DisplayName("Access Token이 아닌 토큰은 사용할 수 없다")
     void 인증_실패_토큰_종류_불일치() {
         // given
-        Instant now = Instant.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         String token = Jwts.builder()
                 .issuer("skillherd-test").subject("7")
-                .issuedAt(Date.from(now)).expiration(Date.from(now.plusSeconds(1800)))
+                .issuedAt(Date.from(now.toInstant(ZoneOffset.UTC)))
+                .expiration(Date.from(now.plusSeconds(1800).toInstant(ZoneOffset.UTC)))
                 .claim("token_type", "refresh").claim("authorities", List.of("ROLE_USER"))
                 .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET)), Jwts.SIG.HS256)
                 .compact();

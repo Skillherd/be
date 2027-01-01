@@ -5,7 +5,8 @@ import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import jakarta.servlet.http.HttpSession;
 import java.time.Clock;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.stereotype.Component;
@@ -28,8 +29,9 @@ public class GithubOAuthAttemptStore {
 
     public void save(HttpSession session, OAuth2AuthorizationRequest authorizationRequest) {
         synchronized (WebUtils.getSessionMutex(session)) {
-            session.setAttribute(SESSION_ATTRIBUTE,
-                    new LoginAttempt(authorizationRequest, authClock.instant().plus(properties.attemptTtl())));
+            LocalDateTime now = LocalDateTime.ofInstant(authClock.instant(), ZoneOffset.UTC);
+            LoginAttempt attempt = new LoginAttempt(authorizationRequest, now.plus(properties.attemptTtl()));
+            session.setAttribute(SESSION_ATTRIBUTE, attempt);
         }
     }
 
@@ -43,7 +45,8 @@ public class GithubOAuthAttemptStore {
             if (attempt == null) {
                 throw new CustomException(CommonErrorCode.INVALID_REQUEST);
             }
-            if (!attempt.expiresAt().isAfter(authClock.instant())) {
+            LocalDateTime now = LocalDateTime.ofInstant(authClock.instant(), ZoneOffset.UTC);
+            if (!attempt.expiresAt().isAfter(now)) {
                 session.removeAttribute(SESSION_ATTRIBUTE);
                 throw new CustomException(CommonErrorCode.INVALID_REQUEST);
             }
@@ -56,6 +59,6 @@ public class GithubOAuthAttemptStore {
     }
 
     // 로그인 시도 1건을 저장하는 Class. 내부적으로 state, code_verifier, expiresAt 등을 저장하고 있다.
-    private record LoginAttempt(OAuth2AuthorizationRequest authorizationRequest, Instant expiresAt) {
+    private record LoginAttempt(OAuth2AuthorizationRequest authorizationRequest, LocalDateTime expiresAt) {
     }
 }

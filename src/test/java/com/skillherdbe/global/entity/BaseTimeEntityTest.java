@@ -10,7 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Table;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,8 +37,8 @@ class BaseTimeEntityTest {
     @DisplayName("저장과 수정 시각이 자동 기록되고 생성 시각은 유지된다")
     void 생성_수정_시각_자동_기록_성공() {
         // given
-        Instant createdAt = Instant.parse("2026-01-01T00:00:00Z");
-        Instant updatedAt = createdAt.plusSeconds(60);
+        LocalDateTime createdAt = LocalDateTime.parse("2026-01-01T00:00:00");
+        LocalDateTime updatedAt = createdAt.plusSeconds(60);
         given(dateTimeProvider.getNow()).willReturn(Optional.of(createdAt));
         AuditedEntity entity = new AuditedEntity("before");
 

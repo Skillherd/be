@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.skillherdbe.domain.github.dto.GithubRepositoryResDto;
 import com.skillherdbe.domain.github.exception.GithubErrorCode;
+import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -81,6 +83,27 @@ public class GithubAppClient {
         return result;
     }
 
+    /**
+     * 연결된 GitHub 저장소에 직접 접근 권한이 있는 협업자의 계정 ID를 모두 조회한다.
+     * @param installationToken 해당 저장소에 접근할 수 있는 GitHub App 설치 토큰
+     * @param fullName GitHub에서 조회한 owner/repo 형식의 저장소 이름
+     * @return 양의 GitHub 계정 ID를 중복 제거한 집합
+     */
+    public Set<Long> listCollaborators(String installationToken, String fullName) {
+        log.debug("[GithubAppClient] 저장소 협업자 조회 | listCollaborators() - START | repository: {}", fullName);
+        int separator = fullName.indexOf('/');
+        String owner = fullName.substring(0, separator);
+        String repository = fullName.substring(separator + 1);
+        List<Collaborator> collaborators = collectPages(
+                page -> getCollaboratorPage(installationToken, owner, repository, page), Arrays::asList);
+        Set<Long> githubIds = collaborators.stream()
+                .map(Collaborator::id)
+                .filter(GithubAppClient::isPositive)
+                .collect(Collectors.toUnmodifiableSet());
+        log.debug("[GithubAppClient] 저장소 협업자 조회 | listCollaborators() - END | count: {}", githubIds.size());
+        return githubIds;
+    }
+
     public Optional<String> findLogin(String installationToken, long githubId) {
         log.debug("[GithubAppClient] GitHub 계정 조회 | findLogin() - START | githubId: {}", githubId);
         RequestHeadersSpec<?> request = restClient.get()
@@ -145,6 +168,23 @@ public class GithubAppClient {
                         .build())
                 .headers(headers -> headers.setBearerAuth(token));
         return exchange(request, bodyType, false);
+    }
+
+    private ResponseEntity<Collaborator[]> getCollaboratorPage(
+            String installationToken, String owner, String repository, int page
+    ) {
+        RequestHeadersSpec<?> request = restClient.get()
+                .uri(builder -> builder.path("/repos/{owner}/{repo}/collaborators")
+                        .queryParam("affiliation", "direct")
+                        .queryParam("per_page", GITHUB_PAGE_SIZE)
+                        .queryParam("page", page)
+                        .build(owner, repository))
+                .headers(headers -> headers.setBearerAuth(installationToken));
+        ResponseEntity<Collaborator[]> response = exchange(request, Collaborator[].class, true);
+        if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+            throw new CustomException(CommonErrorCode.CONFLICT);
+        }
+        return response;
     }
 
     private <B, T> List<T> collectPages(IntFunction<ResponseEntity<B>> requestPage, Function<B, List<T>> items) {
@@ -220,6 +260,10 @@ public class GithubAppClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record Account(Long id, String login) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Collaborator(Long id) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

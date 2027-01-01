@@ -16,7 +16,8 @@ import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.RanchRepository;
 import com.skillherdbe.global.security.JwtProvider;
 import jakarta.persistence.EntityManager;
-import java.time.OffsetDateTime;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,7 +44,7 @@ class RanchUpdateControllerTest {
     private static final String ENDPOINT = "/api/v1/ranches/{ranchId}";
     private static final String ORIGINAL_NAME = "기존 Ranch";
     private static final String DESCRIPTION = "공유 프로젝트 설명";
-    private static final OffsetDateTime ORIGINAL_UPDATE_TIME = OffsetDateTime.parse("2026-01-01T00:00:00Z");
+    private static final LocalDateTime ORIGINAL_UPDATE_TIME = LocalDateTime.parse("2026-01-01T00:00:00");
 
     @Autowired
     private MockMvc mockMvc;
@@ -77,7 +78,8 @@ class RanchUpdateControllerTest {
     @DisplayName("OWNER가 이름을 수정하면 수정 시각이 반영된 Ranch를 반환한다")
     void Ranch_이름_수정_성공() throws Exception {
         // given
-        jdbcTemplate.update("UPDATE ranches SET updated_at = ? WHERE ranch_id = ?", ORIGINAL_UPDATE_TIME, ranchId);
+        jdbcTemplate.update("UPDATE ranches SET updated_at = ? WHERE ranch_id = ?",
+                ORIGINAL_UPDATE_TIME.atOffset(ZoneOffset.UTC), ranchId);
         entityManager.clear();
 
         // when / then
@@ -96,7 +98,7 @@ class RanchUpdateControllerTest {
         entityManager.clear();
         Ranch updated = ranchRepository.findById(ranchId).orElseThrow();
         assertThat(updated.getName()).isEqualTo("새 Ranch 이름");
-        assertThat(updated.getUpdatedAt()).isAfter(ORIGINAL_UPDATE_TIME.toInstant());
+        assertThat(updated.getUpdatedAt()).isAfter(ORIGINAL_UPDATE_TIME);
     }
 
     @Test
