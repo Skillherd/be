@@ -13,7 +13,8 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.persistence.EntityManager;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -172,12 +173,12 @@ class MemberControllerTest {
     @DisplayName("만료된 Bearer 토큰이면 401 EXPIRED_TOKEN을 반환한다")
     void 회원_정보_조회_실패_토큰_만료() throws Exception {
         // given
-        Instant issuedAt = Instant.parse("2020-01-01T00:00:00Z");
+        LocalDateTime issuedAt = LocalDateTime.parse("2020-01-01T00:00:00");
         String token = Jwts.builder()
                 .issuer(jwtIssuer)
                 .subject("7")
-                .issuedAt(Date.from(issuedAt))
-                .expiration(Date.from(issuedAt.plusSeconds(1800)))
+                .issuedAt(Date.from(issuedAt.toInstant(ZoneOffset.UTC)))
+                .expiration(Date.from(issuedAt.plusSeconds(1800).toInstant(ZoneOffset.UTC)))
                 .claim("token_type", "access")
                 .claim("authorities", List.of("ROLE_USER"))
                 .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret)), Jwts.SIG.HS256)

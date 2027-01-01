@@ -2,9 +2,11 @@ package com.skillherdbe.domain.ranch.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
-import java.time.Instant;
+import com.skillherdbe.global.response.UtcLocalDateTimeSerializer;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.Builder;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 @Builder
 public record RanchDetailResDto(
@@ -35,7 +37,8 @@ public record RanchDetailResDto(
     }
 
     public record ProcessingInspection(
-            long inspectionId, String status, int targetSkillCount, int completedSkillCount, Instant requestedAt
+            long inspectionId, String status, int targetSkillCount, int completedSkillCount,
+            @JsonSerialize(using = UtcLocalDateTimeSerializer.class) LocalDateTime requestedAt
     ) {
     }
 

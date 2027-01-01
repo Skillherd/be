@@ -18,9 +18,11 @@ import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.RanchRepository;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
 import com.skillherdbe.global.security.JwtProvider;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -51,7 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RanchInvitationCreateControllerTest {
 
     private static final String ENDPOINT = "/api/v1/ranches/{ranchId}/invitations";
-    private static final Instant CREATED_AT = Instant.parse("2026-12-30T09:00:00.123456Z");
+    private static final LocalDateTime CREATED_AT = LocalDateTime.parse("2026-12-30T09:00:00.123456");
     private static final Duration VALIDITY = Duration.ofHours(24);
 
     @Autowired
@@ -77,7 +79,7 @@ class RanchInvitationCreateControllerTest {
 
     @BeforeEach
     void saveRanchAndMembers() {
-        given(clock.instant()).willReturn(CREATED_AT.plusNanos(789));
+        given(clock.instant()).willReturn(CREATED_AT.plusNanos(789).toInstant(ZoneOffset.UTC));
         ownerId = saveMember(memberRepository, 5301L, "invitation-owner").getId();
         memberId = saveMember(memberRepository, 5302L, "invitation-member").getId();
         targetId = saveMember(memberRepository, 5303L, "invitation-recipient").getId();
@@ -107,8 +109,8 @@ class RanchInvitationCreateControllerTest {
                 .andExpect(jsonPath("$.code").value("201"))
                 .andExpect(jsonPath("$.message").value("요청을 처리했습니다."))
                 .andExpect(jsonPath("$.data.*", hasSize(13)))
-                .andExpect(jsonPath("$.data.createdAt").value(CREATED_AT.toString()))
-                .andExpect(jsonPath("$.data.expiresAt").value(CREATED_AT.plus(VALIDITY).toString()))
+                .andExpect(jsonPath("$.data.createdAt").value("2026-12-30T09:00:00.123456Z"))
+                .andExpect(jsonPath("$.data.expiresAt").value("2026-12-31T09:00:00.123456Z"))
                 .andExpect(jsonPath("$.data.isWatched").value(false))
                 .andExpect(jsonPath("$.data.watchedAt", nullValue()))
                 .andExpect(jsonPath("$.data.isAccepted").value(false))
@@ -282,7 +284,7 @@ class RanchInvitationCreateControllerTest {
         return id;
     }
 
-    private void savePriorInvitation(long priorRanchId, Instant expiresAt, boolean accepted) {
+    private void savePriorInvitation(long priorRanchId, LocalDateTime expiresAt, boolean accepted) {
         OffsetDateTime expires = expiresAt.atOffset(ZoneOffset.UTC);
         jdbcTemplate.update("""
                 INSERT INTO ranch_invitations (ranch_id, invited_by_member_id, target_member_id, role,
@@ -294,23 +296,23 @@ class RanchInvitationCreateControllerTest {
 
     private RanchInvitationCreateResDto savedInvitation(long id) {
         return jdbcTemplate.queryForObject("SELECT * FROM ranch_invitations WHERE ranch_invitation_id = ?",
-                (row, index) -> {
-                    OffsetDateTime watchedAt = row.getObject("watched_at", OffsetDateTime.class);
-                    OffsetDateTime acceptedAt = row.getObject("accepted_at", OffsetDateTime.class);
-                    OffsetDateTime refusedAt = row.getObject("refused_at", OffsetDateTime.class);
-                    return new RanchInvitationCreateResDto(
-                            row.getLong("ranch_invitation_id"),
-                            row.getLong("ranch_id"),
-                            row.getLong("invited_by_member_id"),
-                            row.getLong("target_member_id"),
-                            RanchRole.valueOf(row.getString("role")),
-                            row.getObject("created_at", OffsetDateTime.class).toInstant(),
-                            row.getObject("expires_at", OffsetDateTime.class).toInstant(),
-                            row.getBoolean("is_watched"), watchedAt == null ? null : watchedAt.toInstant(),
-                            row.getBoolean("is_accepted"), acceptedAt == null ? null : acceptedAt.toInstant(),
-                            row.getBoolean("is_refused"), refusedAt == null ? null : refusedAt.toInstant()
-                    );
-                }, id);
+                (row, index) -> new RanchInvitationCreateResDto(
+                        row.getLong("ranch_invitation_id"),
+                        row.getLong("ranch_id"),
+                        row.getLong("invited_by_member_id"),
+                        row.getLong("target_member_id"),
+                        RanchRole.valueOf(row.getString("role")),
+                        readUtcDateTime(row, "created_at"),
+                        readUtcDateTime(row, "expires_at"),
+                        row.getBoolean("is_watched"), readUtcDateTime(row, "watched_at"),
+                        row.getBoolean("is_accepted"), readUtcDateTime(row, "accepted_at"),
+                        row.getBoolean("is_refused"), readUtcDateTime(row, "refused_at")
+                ), id);
+    }
+
+    private LocalDateTime readUtcDateTime(ResultSet row, String column) throws SQLException {
+        OffsetDateTime dateTime = row.getObject(column, OffsetDateTime.class);
+        return dateTime == null ? null : dateTime.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }
 
     private long invitationCount(long targetRanchId) {

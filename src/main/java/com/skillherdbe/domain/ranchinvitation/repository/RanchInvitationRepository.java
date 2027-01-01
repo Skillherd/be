@@ -1,7 +1,7 @@
 package com.skillherdbe.domain.ranchinvitation.repository;
 
 import com.skillherdbe.domain.ranchinvitation.entity.RanchInvitation;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,7 +17,7 @@ public interface RanchInvitationRepository extends JpaRepository<RanchInvitation
      * @return 수락 가능한 초대가 있으면 true
      */
     boolean existsByRanch_IdAndTargetMember_IdAndAcceptedFalseAndExpiresAtAfter(
-            long ranchId, long targetMemberId, Instant now
+            long ranchId, long targetMemberId, LocalDateTime now
     );
 
     /**

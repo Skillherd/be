@@ -11,7 +11,7 @@ import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.Jwts;
 import java.security.KeyPair;
 import java.time.Clock;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Date;
@@ -32,23 +32,26 @@ class GithubAppJwtProviderTest {
                 .encodeToString(keyPair.getPrivate().getEncoded());
         String pem = "-----BEGIN PRIVATE KEY-----\n" + encodedKey + "\n-----END PRIVATE KEY-----\n";
         String privateKey = escapedNewlines ? pem.replace("\n", "\\n") : pem;
-        Instant now = Instant.parse("2026-12-29T00:00:00Z");
+        LocalDateTime now = LocalDateTime.parse("2026-12-29T00:00:00");
         GithubAppJwtProvider provider = new GithubAppJwtProvider(
-                new GithubAppProperties("test-app-client-id", privateKey), Clock.fixed(now, ZoneOffset.UTC));
+                new GithubAppProperties("test-app-client-id", privateKey),
+                Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.ofHours(9)));
 
         // when
         String token = provider.createToken();
         Jws<Claims> signedClaims = Jwts.parser()
                 .verifyWith(keyPair.getPublic())
-                .clock(() -> Date.from(now))
+                .clock(() -> Date.from(now.toInstant(ZoneOffset.UTC)))
                 .build()
                 .parseSignedClaims(token);
 
         // then
         assertThat(signedClaims.getHeader().getAlgorithm()).isEqualTo("RS256");
         assertThat(signedClaims.getPayload().getIssuer()).isEqualTo("test-app-client-id");
-        assertThat(signedClaims.getPayload().getIssuedAt().toInstant()).isEqualTo(now.minusSeconds(60));
-        assertThat(signedClaims.getPayload().getExpiration().toInstant()).isEqualTo(now.plusSeconds(540));
+        assertThat(signedClaims.getPayload().getIssuedAt())
+                .isEqualTo(Date.from(now.minusSeconds(60).toInstant(ZoneOffset.UTC)));
+        assertThat(signedClaims.getPayload().getExpiration())
+                .isEqualTo(Date.from(now.plusSeconds(540).toInstant(ZoneOffset.UTC)));
     }
 
     @Test

@@ -3,7 +3,9 @@ package com.skillherdbe.domain.ranchinvitation.entity;
 import com.skillherdbe.domain.member.entity.Member;
 import com.skillherdbe.domain.ranch.entity.Ranch;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
+import com.skillherdbe.global.entity.UtcLocalDateTimeConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -17,7 +19,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -55,34 +57,41 @@ public class RanchInvitation {
     @Column(nullable = false, length = 16)
     private RanchRole role;
 
+    @Convert(converter = UtcLocalDateTimeConverter.class)
     @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
+    private LocalDateTime createdAt;
 
+    @Convert(converter = UtcLocalDateTimeConverter.class)
     @Column(name = "expires_at", nullable = false)
-    private Instant expiresAt;
+    private LocalDateTime expiresAt;
 
     @Column(name = "is_watched", nullable = false)
     @ColumnDefault("false")
     private boolean watched;
 
+    @Convert(converter = UtcLocalDateTimeConverter.class)
     @Column(name = "watched_at")
-    private Instant watchedAt;
+    private LocalDateTime watchedAt;
 
     @Column(name = "is_accepted", nullable = false)
     @ColumnDefault("false")
     private boolean accepted;
 
+    @Convert(converter = UtcLocalDateTimeConverter.class)
     @Column(name = "accepted_at")
-    private Instant acceptedAt;
+    private LocalDateTime acceptedAt;
 
     @Column(name = "is_refused", nullable = false)
     @ColumnDefault("false")
     private boolean refused;
 
+    @Convert(converter = UtcLocalDateTimeConverter.class)
     @Column(name = "refused_at")
-    private Instant refusedAt;
+    private LocalDateTime refusedAt;
 
-    private RanchInvitation(Ranch ranch, Member invitedBy, Member targetMember, RanchRole role, Instant createdAt) {
+    private RanchInvitation(
+            Ranch ranch, Member invitedBy, Member targetMember, RanchRole role, LocalDateTime createdAt
+    ) {
         this.ranch = ranch;
         this.invitedBy = invitedBy;
         this.targetMember = targetMember;
@@ -92,7 +101,7 @@ public class RanchInvitation {
     }
 
     public static RanchInvitation create(
-            Ranch ranch, Member invitedBy, Member targetMember, RanchRole role, Instant createdAt
+            Ranch ranch, Member invitedBy, Member targetMember, RanchRole role, LocalDateTime createdAt
     ) {
         return new RanchInvitation(ranch, invitedBy, targetMember, role, createdAt);
     }

@@ -10,11 +10,11 @@ import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
 import com.skillherdbe.domain.ranchinvitation.entity.RanchInvitation;
 import com.skillherdbe.domain.ranchinvitation.mapper.RanchInvitationMapper;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInvitationRepository;
+import com.skillherdbe.global.entity.UtcLocalDateTimeConverter;
 import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -60,7 +60,7 @@ public class RanchInvitationWriteService {
         if (memberRanchRepository.findRoleByRanchIdAndMemberId(ranchId, targetMemberId).isPresent()) {
             throw new CustomException(CommonErrorCode.CONFLICT);
         }
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
         // 초대 수락 api에도 Ranch Row Lock을 걸거라서 PostgreSQL의 READ COMMITTED로 인한 영속성 컨텍스트와의 불일치는 걱정하지 않아도 된다.
         if (invitationRepository.existsByRanch_IdAndTargetMember_IdAndAcceptedFalseAndExpiresAtAfter(
                 ranchId, targetMemberId, now)) {

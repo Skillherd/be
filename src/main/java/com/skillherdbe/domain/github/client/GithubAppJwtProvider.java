@@ -7,7 +7,8 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import java.security.PrivateKey;
 import java.time.Clock;
-import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Date;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,11 +37,11 @@ public class GithubAppJwtProvider {
         try {
             String pem = properties.privateKey().replace("\\r\\n", "\n").replace("\\n", "\n");
             PrivateKey privateKey = PemContent.of(pem).getPrivateKey();
-            Instant now = clock.instant();
+            LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
             return Jwts.builder()
                     .issuer(properties.clientId())
-                    .issuedAt(Date.from(now.minusSeconds(60)))
-                    .expiration(Date.from(now.plusSeconds(540)))
+                    .issuedAt(Date.from(now.minusSeconds(60).toInstant(ZoneOffset.UTC)))
+                    .expiration(Date.from(now.plusSeconds(540).toInstant(ZoneOffset.UTC)))
                     .signWith(privateKey, Jwts.SIG.RS256)
                     .compact();
         } catch (IllegalArgumentException | IllegalStateException | JwtException exception) {

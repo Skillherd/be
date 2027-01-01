@@ -3,8 +3,10 @@ package com.skillherdbe.domain.ranchinvitation.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
-import java.time.Instant;
+import com.skillherdbe.global.response.UtcLocalDateTimeSerializer;
+import java.time.LocalDateTime;
 import lombok.Builder;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 @Builder
 public record RanchInvitationCreateResDto(
@@ -13,13 +15,16 @@ public record RanchInvitationCreateResDto(
         Long invitedByMemberId,
         Long targetMemberId,
         RanchRole role,
-        Instant createdAt,
-        Instant expiresAt,
+        @JsonSerialize(using = UtcLocalDateTimeSerializer.class) LocalDateTime createdAt,
+        @JsonSerialize(using = UtcLocalDateTimeSerializer.class) LocalDateTime expiresAt,
         @JsonProperty("isWatched") boolean isWatched,
-        @JsonInclude(JsonInclude.Include.ALWAYS) Instant watchedAt,
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @JsonSerialize(using = UtcLocalDateTimeSerializer.class) LocalDateTime watchedAt,
         @JsonProperty("isAccepted") boolean isAccepted,
-        @JsonInclude(JsonInclude.Include.ALWAYS) Instant acceptedAt,
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @JsonSerialize(using = UtcLocalDateTimeSerializer.class) LocalDateTime acceptedAt,
         @JsonProperty("isRefused") boolean isRefused,
-        @JsonInclude(JsonInclude.Include.ALWAYS) Instant refusedAt
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @JsonSerialize(using = UtcLocalDateTimeSerializer.class) LocalDateTime refusedAt
 ) {
 }
