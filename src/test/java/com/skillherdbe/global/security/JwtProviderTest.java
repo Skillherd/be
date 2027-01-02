@@ -9,8 +9,10 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +42,27 @@ class JwtProviderTest {
         assertThat(authentication.getCredentials()).isNull();
         assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactly("ROLE_USER", "ROLE_ADMIN");
+    }
+
+    @Test
+    @DisplayName("토큰을 검증해 인증 정보와 원래 만료 시각을 반환한다")
+    void 인증_결과의_만료_시각_조회_성공() {
+        // given
+        Instant issuedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant expiresAt = issuedAt.plusSeconds(90);
+        String token = Jwts.builder()
+                .issuer("skillherd-test").subject("7")
+                .issuedAt(Date.from(issuedAt)).expiration(Date.from(expiresAt))
+                .claim("token_type", "access").claim("authorities", List.of("ROLE_USER"))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET)), Jwts.SIG.HS256)
+                .compact();
+
+        // when
+        JwtProvider.AccessTokenAuthentication accessToken = jwtProvider.authenticateAccessToken(token);
+
+        // then
+        assertThat(accessToken.authentication().getPrincipal()).isEqualTo(7L);
+        assertThat(accessToken.expiresAt()).isEqualTo(expiresAt);
     }
 
     @Test
