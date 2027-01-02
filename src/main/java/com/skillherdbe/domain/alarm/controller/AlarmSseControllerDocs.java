@@ -46,6 +46,12 @@ public interface AlarmSseControllerDocs {
 
             ### 7. Response Body
             SSE 스트림을 반환합니다. 최초 프레임은 `connected` 주석이며 이후 `keep-alive` 주석을 보냅니다.
+            `ranch-invitations.changed`는 새 초대를 받은 회원에게 `scope` 값 `received`를 전송합니다.
+            브라우저는 `GET /api/v1/ranch-invitations/me/unread-count`를 호출하고, 열린 알림창의 목록도 갱신합니다.
+            `ranch-invitations.decided`는 최초 수락·거절 시 초대를 보낸 회원에게 발행합니다.
+            `invitationId`와 `ranchId`는 문자열이며 `decision`은 `ACCEPTED` 또는 `REFUSED`입니다.
+            `targetGithubName`에는 응답한 회원의 이름 또는 GitHub 아이디, `message`에는 알림 문구를 담습니다.
+            브라우저가 같은 Ranch 상세를 보고 있으면 팀원 목록을 갱신합니다.
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "SSE 연결 성공",

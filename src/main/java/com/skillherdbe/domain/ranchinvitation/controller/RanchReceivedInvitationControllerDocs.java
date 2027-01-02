@@ -3,6 +3,7 @@ package com.skillherdbe.domain.ranchinvitation.controller;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationAcceptResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationDecisionReqDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationRefuseResDto;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationUnreadCountResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationWatchResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto;
 import com.skillherdbe.global.response.GlobalResponse;
@@ -78,6 +79,38 @@ public interface RanchReceivedInvitationControllerDocs {
             @RequestParam(name = "page", defaultValue = "1") @Min(1) int page,
             @Parameter(description = "페이지 크기 (1~100, 기본값 20)", required = false)
             @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
+    );
+
+    @Operation(summary = "내가 안 읽은 Ranch 초대 개수 조회", description = """
+            ### 1. API 역할
+            받은 Ranch 초대 목록에 표시되는 초대 중 아직 읽지 않은 전체 개수를 조회합니다.
+            만료되거나 수락된 초대와 이미 참여 중인 Ranch의 초대는 제외합니다.
+            ### 2. Request Header
+            Authorization 헤더에 Skillherd Bearer 토큰이 필요합니다.
+            ### 3. Path Variable
+            없음
+            ### 4. Query String
+            없음
+            ### 5. Request Body
+            없음
+            ### 6. Response Header
+            Content-Type은 application/json입니다. 인증 실패 시 WWW-Authenticate 헤더에 Bearer를 반환합니다.
+            ### 7. Response Body
+            status는 SUCCESS, code는 200 문자열, message는 "요청을 처리했습니다."입니다.
+            data.unreadCount는 읽지 않은 초대의 전체 개수이며, 해당하는 초대가 없으면 0입니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "안 읽은 Ranch 초대 개수 조회 성공", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401", description = "Skillherd 토큰 누락, 검증 실패 또는 만료",
+            headers = @Header(name = "WWW-Authenticate", schema = @Schema(example = "Bearer")),
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @ApiResponse(responseCode = "500", description = "안 읽은 Ranch 초대 개수 조회 중 내부 오류",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = GlobalResponse.class)))
+    @SecurityRequirement(name = "bearerAuth")
+    @GetMapping("/me/unread-count")
+    ResponseEntity<GlobalResponse<RanchInvitationUnreadCountResDto>> getUnreadInvitationCount(
+            @Parameter(hidden = true) @AuthenticationPrincipal Long memberId
     );
 
     @Operation(summary = "Ranch 초대 읽음 처리", description = """

@@ -4,9 +4,12 @@ import com.skillherdbe.domain.ranch.entity.Ranch;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.MemberRanchRepository;
 import com.skillherdbe.domain.ranch.repository.RanchRepository;
+import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationUnreadCountResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInviteCandidatesResDto;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchReceivedInvitationResDto;
 import com.skillherdbe.domain.ranchinvitation.mapper.RanchInvitationMapper;
+import com.skillherdbe.domain.ranchinvitation.repository.RanchInvitationDecisionRecipientRow;
+import com.skillherdbe.domain.ranchinvitation.repository.RanchInvitationRepository;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInviteCandidateReadRepository;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchInviteCandidateRow;
 import com.skillherdbe.domain.ranchinvitation.repository.RanchReceivedInvitationReadRepository;
@@ -19,6 +22,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +37,7 @@ public class RanchInvitationQueryService {
 
     private final RanchInviteCandidateReadRepository candidateRepository;
     private final RanchReceivedInvitationReadRepository receivedInvitationRepository;
+    private final RanchInvitationRepository invitationRepository;
     private final RanchRepository ranchRepository;
     private final MemberRanchRepository memberRanchRepository;
     private final RanchInvitationMapper invitationMapper;
@@ -100,6 +105,43 @@ public class RanchInvitationQueryService {
         log.info("[RanchInvitationQueryService] 초대 후보 검색 | searchInviteCandidates() - END | candidateCount: {}",
                 result.candidates().size());
         return result;
+    }
+
+    /**
+     * 로그인 회원의 받은 초대 목록 조건을 만족하는 안 읽은 초대 개수를 조회한다.
+     * @param memberId 인증된 초대 대상 회원 ID
+     * @return 안 읽은 Ranch 초대 개수
+     */
+    @Transactional(readOnly = true)
+    public RanchInvitationUnreadCountResDto getUnreadInvitationCount(Long memberId) {
+        log.info("[RanchInvitationQueryService] 안 읽은 초대 개수 조회 | getUnreadInvitationCount() - START | memberId: {}",
+                memberId);
+
+        /* 1. 받은 초대 목록과 같은 UTC 기준 시각으로 유효한 미열람 초대를 집계한다. */
+        LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
+        long unreadCount = receivedInvitationRepository.countUnreadInvitations(memberId, now);
+
+        log.info("[RanchInvitationQueryService] 안 읽은 초대 개수 조회 | getUnreadInvitationCount() - END | unreadCount: {}",
+                unreadCount);
+        return RanchInvitationUnreadCountResDto.create(unreadCount);
+    }
+
+    /**
+     * 이미 처리된 초대에서 수락·거절 알림에 필요한 발신자와 표시 정보를 조회한다.
+     * @param invitationId 수락 또는 거절한 초대 ID
+     * @return 알림 대상과 표시 정보
+     */
+    @Transactional(readOnly = true)
+    public Optional<RanchInvitationDecisionRecipientRow> findDecisionRecipient(Long invitationId) {
+        log.info("[RanchInvitationQueryService] 초대 결과 알림 대상 조회 | findDecisionRecipient() - START | invitationId: {}",
+                invitationId);
+
+        /* 1. 발신자 ID와 초대 대상자의 표시 정보를 한 번에 읽는다. */
+        Optional<RanchInvitationDecisionRecipientRow> recipient = invitationRepository.findDecisionRecipient(invitationId);
+
+        log.info("[RanchInvitationQueryService] 초대 결과 알림 대상 조회 | findDecisionRecipient() - END | found: {}",
+                recipient.isPresent());
+        return recipient;
     }
 
     /**

@@ -178,10 +178,10 @@ public class RanchInvitationWriteService {
      * 재요청 시 현재 Ranch 역할과 최초 수락 시각을 반환한다.
      * @param memberId 인증된 Skillherd 회원 ID
      * @param invitationId 수락할 초대 ID
-     * @return 수락 시각과 Ranch 참여 정보
+     * @return 수락 시각, Ranch 참여 정보와 최초 상태 변경 여부
      */
     @Transactional
-    public RanchInvitationAcceptResDto acceptInvitation(Long memberId, Long invitationId) {
+    public RanchInvitationDecisionResult<RanchInvitationAcceptResDto> acceptInvitation(Long memberId, Long invitationId) {
         log.info("[RanchInvitationWriteService] Ranch 초대 수락 | acceptInvitation() - START | invitationId: {}",
                 invitationId);
 
@@ -198,8 +198,9 @@ public class RanchInvitationWriteService {
         /*
          * 2. 최초 수락만 멤버십을 등록한다. 이미 수락한 초대는 현재 참여 정보와 최초 수락 시각을 반환한다.
          */
+        boolean alreadyAccepted = invitation.isAccepted();
         RanchRole role;
-        if (invitation.isAccepted()) {
+        if (alreadyAccepted) {
             role = currentRole.orElseThrow(() -> new CustomException(CommonErrorCode.CONFLICT));
         } else {
             LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
@@ -216,17 +217,17 @@ public class RanchInvitationWriteService {
 
         log.info("[RanchInvitationWriteService] Ranch 초대 수락 | acceptInvitation() - END | invitationId: {}",
                 result.invitationId());
-        return result;
+        return new RanchInvitationDecisionResult<>(result, !alreadyAccepted);
     }
 
     /**
      * 초대 대상 회원의 최초 거절 시각을 기록하고 재요청 시 같은 시각을 반환한다.
      * @param memberId 인증된 Skillherd 회원 ID
      * @param invitationId 거절할 초대 ID
-     * @return 초대 ID와 최초 거절 시각
+     * @return 초대 ID, 최초 거절 시각과 최초 상태 변경 여부
      */
     @Transactional
-    public RanchInvitationRefuseResDto refuseInvitation(Long memberId, Long invitationId) {
+    public RanchInvitationDecisionResult<RanchInvitationRefuseResDto> refuseInvitation(Long memberId, Long invitationId) {
         log.info("[RanchInvitationWriteService] Ranch 초대 거절 | refuseInvitation() - START | invitationId: {}",
                 invitationId);
 
@@ -241,7 +242,8 @@ public class RanchInvitationWriteService {
         /*
          * 2. 최초 거절에만 만료 조건을 적용하고 거절 시각을 기록한다.
          */
-        if (!invitation.isRefused()) {
+        boolean alreadyRefused = invitation.isRefused();
+        if (!alreadyRefused) {
             LocalDateTime now = UtcLocalDateTimeConverter.nowTruncatedToMicros(clock);
             validateInvitationNotExpired(invitation, now);
             invitation.markRefused(now);
@@ -250,7 +252,7 @@ public class RanchInvitationWriteService {
 
         log.info("[RanchInvitationWriteService] Ranch 초대 거절 | refuseInvitation() - END | invitationId: {}",
                 result.invitationId());
-        return result;
+        return new RanchInvitationDecisionResult<>(result, !alreadyRefused);
     }
 
     /**

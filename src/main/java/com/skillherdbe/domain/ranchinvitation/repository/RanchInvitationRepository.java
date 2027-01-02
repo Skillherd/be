@@ -27,6 +27,21 @@ public interface RanchInvitationRepository extends JpaRepository<RanchInvitation
     Optional<RanchInvitationAccessRow> findAccessByInvitationId(@Param("invitationId") long invitationId);
 
     /**
+     * 수락·거절 결과를 알릴 발신자와 초대 대상자의 표시 정보를 조회한다.
+     * @param invitationId 상태가 확정된 초대 ID
+     * @return 발신자, Ranch 및 초대 대상자의 표시 정보
+     */
+    @Query("""
+            SELECT new com.skillherdbe.domain.ranchinvitation.repository.RanchInvitationDecisionRecipientRow(
+                invitation.invitedBy.id, invitation.ranch.id, recipient.name, recipient.githubLogin
+            )
+            FROM RanchInvitation invitation
+            JOIN invitation.targetMember recipient
+            WHERE invitation.id = :invitationId
+            """)
+    Optional<RanchInvitationDecisionRecipientRow> findDecisionRecipient(@Param("invitationId") long invitationId);
+
+    /**
      * 대상 회원의 미수락·미거절 초대 중 기준 시각 이후에 만료되는 초대가 있는지 조회한다.
      * @param ranchId 대상 Ranch ID
      * @param targetMemberId 초대 대상 회원 ID
