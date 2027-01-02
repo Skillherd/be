@@ -4,11 +4,18 @@ import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveMember;
 import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveMembership;
 import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveRanch;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.skillherdbe.domain.alarm.dto.RanchInvitationDecidedSseDto;
+import com.skillherdbe.domain.alarm.store.BrowserSseStore;
 import com.skillherdbe.domain.member.entity.Member;
 import com.skillherdbe.domain.member.repository.MemberRepository;
 import com.skillherdbe.domain.ranch.entity.Ranch;
@@ -21,6 +28,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -39,6 +48,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter.DataWithMediaType;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -63,6 +74,8 @@ class RanchInvitationDecisionControllerTest {
     private JdbcTemplate jdbcTemplate;
     @MockitoBean(name = "authClock")
     private Clock clock;
+    @MockitoBean
+    private BrowserSseStore browserSseStore;
 
     private Ranch ranch;
     private Member owner;
@@ -107,6 +120,7 @@ class RanchInvitationDecisionControllerTest {
         assertThat(invitation.getAcceptedAt()).isEqualTo(NOW);
         assertThat(invitation.isRefused()).isFalse();
         assertThat(recipientRoles()).containsExactly("OWNER");
+        assertPublishedDecision(RanchInvitationDecidedSseDto.Decision.ACCEPTED);
     }
 
     @Test
@@ -128,6 +142,7 @@ class RanchInvitationDecisionControllerTest {
         assertThat(invitation.isWatched()).isFalse();
         assertThat(invitation.getWatchedAt()).isNull();
         assertThat(recipientRoles()).isEmpty();
+        assertPublishedDecision(RanchInvitationDecidedSseDto.Decision.REFUSED);
     }
 
     @ParameterizedTest
@@ -139,6 +154,7 @@ class RanchInvitationDecisionControllerTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         assertPending(invitationId);
+        verify(browserSseStore, never()).sendToMember(any(), any());
     }
 
     @ParameterizedTest
@@ -172,6 +188,7 @@ class RanchInvitationDecisionControllerTest {
                 .andExpect(jsonPath("$.data.acceptedAt").value(UTC_TIMESTAMP));
         assertThat(loadInvitation(invitationId).getAcceptedAt()).isEqualTo(NOW);
         assertThat(recipientRoles()).containsExactly("MEMBER");
+        verify(browserSseStore).sendToMember(eq(owner.getId()), any());
     }
 
     @Test
@@ -187,6 +204,22 @@ class RanchInvitationDecisionControllerTest {
                 .andExpect(jsonPath("$.data.refusedAt").value(UTC_TIMESTAMP));
         assertThat(loadInvitation(invitationId).getRefusedAt()).isEqualTo(NOW);
         assertThat(recipientRoles()).isEmpty();
+        verify(browserSseStore).sendToMember(eq(owner.getId()), any());
+    }
+
+    @Test
+    @DisplayName("결과 알림 전송 준비에 실패해도 수락 결과와 Ranch 참여를 반환한다")
+    void 알림_전송_실패에도_수락_성공() throws Exception {
+        // given
+        doThrow(new IllegalStateException("SSE 전송 준비 실패"))
+                .when(browserSseStore).sendToMember(eq(owner.getId()), any());
+
+        // when / then
+        mockMvc.perform(decision(Decision.ACCEPT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.isAccepted").value(true));
+        assertThat(loadInvitation(invitationId).getAcceptedAt()).isEqualTo(NOW);
+        assertThat(recipientRoles()).containsExactly("OWNER");
     }
 
     @Test
@@ -251,6 +284,16 @@ class RanchInvitationDecisionControllerTest {
 
     private RanchInvitation loadInvitation(long id) {
         return invitationRepository.findById(id).orElseThrow();
+    }
+
+    private void assertPublishedDecision(RanchInvitationDecidedSseDto.Decision expected) {
+        ArgumentCaptor<Supplier<SseEmitter.SseEventBuilder>> event = ArgumentCaptor.captor();
+        verify(browserSseStore).sendToMember(eq(owner.getId()), event.capture());
+        assertThat(event.getValue().get().build()).extracting(DataWithMediaType::getData)
+                .anySatisfy(data -> assertThat(data).isInstanceOfSatisfying(RanchInvitationDecidedSseDto.class, payload -> {
+                    assertThat(payload.decision()).isEqualTo(expected);
+                    assertThat(payload.ranchId()).isEqualTo(ranch.getId().toString());
+                }));
     }
 
     private List<String> recipientRoles() {

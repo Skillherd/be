@@ -4,12 +4,18 @@ import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveMember;
 import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveMembership;
 import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveRanch;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.skillherdbe.domain.alarm.store.BrowserSseStore;
 import com.skillherdbe.domain.github.exception.GithubErrorCode;
 import com.skillherdbe.domain.github.service.GithubRepositoryService;
 import com.skillherdbe.domain.member.entity.Member;
@@ -72,6 +78,8 @@ class RanchInvitationBatchControllerTest {
     private Clock clock;
     @MockitoBean
     private GithubRepositoryService githubRepositoryService;
+    @MockitoBean
+    private BrowserSseStore browserSseStore;
 
     private final List<Long> memberIds = new ArrayList<>();
     private Member owner;
@@ -140,6 +148,8 @@ class RanchInvitationBatchControllerTest {
         assertThat(stored.getCreatedAt()).isEqualTo(NOW);
         assertThat(stored.getExpiresAt()).isEqualTo(NOW.plusDays(1));
         assertThat(invitationCount()).isEqualTo(3);
+        verify(browserSseStore).sendToMember(eq(target.getId()), any());
+        verify(browserSseStore).sendToMember(any(), any());
     }
 
     @Test
@@ -162,6 +172,9 @@ class RanchInvitationBatchControllerTest {
                 .andExpect(jsonPath("$.data.counts.created").value(2))
                 .andExpect(jsonPath("$.data.counts.alreadyInvited").value(0));
         assertThat(invitationCount()).isEqualTo(4);
+        verify(browserSseStore).sendToMember(eq(expired.getId()), any());
+        verify(browserSseStore).sendToMember(eq(refused.getId()), any());
+        verify(browserSseStore, times(2)).sendToMember(any(), any());
     }
 
     @Test
@@ -179,6 +192,7 @@ class RanchInvitationBatchControllerTest {
                 .andExpect(jsonPath("$.data.counts.alreadyInvited").value(0))
                 .andExpect(jsonPath("$.data.counts.unregistered").value(0));
         assertThat(invitationCount()).isZero();
+        verify(browserSseStore, never()).sendToMember(any(), any());
     }
 
     @ParameterizedTest

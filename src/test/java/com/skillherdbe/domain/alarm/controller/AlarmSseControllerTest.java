@@ -1,6 +1,7 @@
 package com.skillherdbe.domain.alarm.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.skillherdbe.domain.alarm.service.BrowserSsePublishService;
 import com.skillherdbe.domain.alarm.store.BrowserSseStore;
 import com.skillherdbe.global.exception.CommonErrorCode;
 import com.skillherdbe.global.exception.CustomException;
@@ -64,6 +66,9 @@ class AlarmSseControllerTest {
     @Autowired
     private JwtProvider jwtProvider;
 
+    @Autowired
+    private BrowserSsePublishService browserSsePublishService;
+
     @MockitoSpyBean
     private BrowserSseStore browserSseStore;
 
@@ -77,8 +82,8 @@ class AlarmSseControllerTest {
     private int port;
 
     @Test
-    @DisplayName("인증된 회원의 스트림을 열고 인증된 비동기 완료까지 처리한다")
-    void 회원의_SSE_연결과_완료_성공() throws Exception {
+    @DisplayName("인증된 회원의 스트림에 초대 갱신 이벤트를 보내고 비동기로 완료한다")
+    void 회원의_SSE_이벤트_전송과_완료_성공() throws Exception {
         // given
         String token = jwtProvider.createAccessToken(MEMBER_ID);
 
@@ -95,8 +100,15 @@ class AlarmSseControllerTest {
         List<?> emitters = (List<?>) connections().get(MEMBER_ID);
         assertThat(emitters).hasSize(1);
         SseEmitter emitter = (SseEmitter) emitters.getFirst();
-        emitter.complete();
-        mockMvc.perform(asyncDispatch(stream)).andExpect(status().isOk());
+        try {
+            browserSsePublishService.publishRanchInvitationCreatedEvent(MEMBER_ID);
+            await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                    assertThat(stream.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                            .containsPattern("event: ?ranch-invitations\\.changed\ndata: ?\\{\"scope\":\"received\"\\}\n\n"));
+        } finally {
+            emitter.complete();
+            mockMvc.perform(asyncDispatch(stream)).andExpect(status().isOk());
+        }
     }
 
     @Test

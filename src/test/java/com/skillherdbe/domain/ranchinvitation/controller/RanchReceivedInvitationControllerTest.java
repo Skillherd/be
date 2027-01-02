@@ -62,6 +62,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class RanchReceivedInvitationControllerTest {
 
     private static final String ENDPOINT = "/api/v1/ranch-invitations/me";
+    private static final String UNREAD_COUNT_ENDPOINT = ENDPOINT + "/unread-count";
     private static final String WATCH_ENDPOINT = "/api/v1/ranch-invitations/{invitationId}/watch";
     private static final String RANCH_NAME = "해커톤 프로젝트";
     private static final String RANCH_DESCRIPTION = "API와 테스트를 함께 개발합니다.";
@@ -329,6 +330,49 @@ class RanchReceivedInvitationControllerTest {
         expectUnauthorized(get(ENDPOINT), "UNAUTHORIZED");
         expectUnauthorized(get(ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"), "INVALID_TOKEN");
         expectUnauthorized(get(ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken()), "EXPIRED_TOKEN");
+    }
+
+    @Test
+    @DisplayName("받은 초대 목록의 조건을 만족하는 미열람 초대를 전체 집계한다")
+    void 안_읽은_초대_전체_개수_조회_성공() throws Exception {
+        // given
+        for (int index = 0; index < 21; index++) {
+            Ranch invitedRanch = createRanch("안 읽은 초대 Ranch " + index, null);
+            createInvitation(invitedRanch, recipient, RanchRole.MEMBER, CREATED_AT);
+        }
+        long refusedUnread = createInvitation(ranch, recipient, RanchRole.MEMBER, CREATED_AT);
+        updateInvitationStatus(refusedUnread, false, true);
+        long watched = createInvitation(ranch, recipient, RanchRole.MEMBER, CREATED_AT);
+        updateInvitationStatus(watched, true, false);
+        long watchedAndRefused = createInvitation(ranch, recipient, RanchRole.MEMBER, CREATED_AT);
+        updateInvitationStatus(watchedAndRefused, true, true);
+        createInvitation(ranch, recipient, RanchRole.MEMBER, NOW.minusDays(1));
+        RanchInvitation accepted = RanchInvitation.create(ranch, inviter, recipient, RanchRole.MEMBER, CREATED_AT);
+        accepted.markAccepted(NOW);
+        invitationRepository.saveAndFlush(accepted);
+        Ranch joinedRanch = createRanch("이미 참여한 Ranch", null);
+        saveMembership(jdbcTemplate, joinedRanch.getId(), recipient.getId(), RanchRole.MEMBER);
+        createInvitation(joinedRanch, recipient, RanchRole.MEMBER, CREATED_AT);
+        Member otherRecipient = createMember(6103L, "other-unread-recipient");
+        createInvitation(ranch, otherRecipient, RanchRole.MEMBER, CREATED_AT);
+
+        // when / then
+        mockMvc.perform(get(UNREAD_COUNT_ENDPOINT).header(HttpHeaders.AUTHORIZATION, bearer(recipient)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.unreadCount").value(22));
+    }
+
+    @Test
+    @DisplayName("안 읽은 초대가 없으면 개수는 0이고 미인증 요청은 거절한다")
+    void 안_읽은_초대_0건과_인증_확인() throws Exception {
+        // when / then
+        mockMvc.perform(get(UNREAD_COUNT_ENDPOINT).header(HttpHeaders.AUTHORIZATION, bearer(recipient)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(0));
+        expectUnauthorized(get(UNREAD_COUNT_ENDPOINT), "UNAUTHORIZED");
+        expectUnauthorized(get(UNREAD_COUNT_ENDPOINT)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken()), "EXPIRED_TOKEN");
     }
 
     @Test

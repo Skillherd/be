@@ -5,12 +5,16 @@ import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveMembership;
 import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveRanch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.skillherdbe.domain.alarm.store.BrowserSseStore;
 import com.skillherdbe.domain.member.entity.Member;
 import com.skillherdbe.domain.member.repository.MemberRepository;
 import com.skillherdbe.domain.ranch.entity.Ranch;
@@ -46,6 +50,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultMatcher;
@@ -83,6 +88,8 @@ class RanchInvitationDecisionConcurrencyTest {
     private PlatformTransactionManager transactionManager;
     @Autowired
     private Clock clock;
+    @MockitoBean
+    private BrowserSseStore browserSseStore;
     @Value("${spring.datasource.url}")
     private String datasourceUrl;
 
@@ -120,6 +127,7 @@ class RanchInvitationDecisionConcurrencyTest {
         assertThat(responseTime(responses.following(), "acceptedAt"))
                 .isEqualTo(responseTime(responses.preceding(), "acceptedAt"));
         assertAccepted(loadInvitation(invitationId), responses.preceding());
+        verify(browserSseStore).sendToMember(eq(owner.getId()), any());
     }
 
     @Test
@@ -134,6 +142,7 @@ class RanchInvitationDecisionConcurrencyTest {
         assertThat(responseTime(responses.following(), "refusedAt"))
                 .isEqualTo(responseTime(responses.preceding(), "refusedAt"));
         assertRefused(loadInvitation(invitationId), responses.preceding());
+        verify(browserSseStore).sendToMember(eq(owner.getId()), any());
     }
 
     @Test
@@ -146,6 +155,7 @@ class RanchInvitationDecisionConcurrencyTest {
         // then
         assertProcessedConflict(responses.following());
         assertAccepted(loadInvitation(invitationId), responses.preceding());
+        verify(browserSseStore).sendToMember(eq(owner.getId()), any());
     }
 
     @Test
@@ -158,6 +168,7 @@ class RanchInvitationDecisionConcurrencyTest {
         // then
         assertProcessedConflict(responses.following());
         assertRefused(loadInvitation(invitationId), responses.preceding());
+        verify(browserSseStore).sendToMember(eq(owner.getId()), any());
     }
 
     @Test

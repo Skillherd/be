@@ -6,7 +6,13 @@ import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveRanch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -14,10 +20,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.skillherdbe.domain.alarm.store.BrowserSseStore;
 import com.skillherdbe.domain.member.repository.MemberRepository;
 import com.skillherdbe.domain.ranch.entity.RanchRole;
 import com.skillherdbe.domain.ranch.repository.RanchRepository;
 import com.skillherdbe.domain.ranchinvitation.dto.RanchInvitationCreateResDto;
+import com.skillherdbe.domain.ranchinvitation.entity.RanchInvitation;
+import com.skillherdbe.domain.ranchinvitation.mapper.RanchInvitationMapper;
 import com.skillherdbe.global.security.JwtProvider;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -43,9 +52,11 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
@@ -72,6 +83,10 @@ class RanchInvitationCreateControllerTest {
     private JdbcTemplate jdbcTemplate;
     @MockitoBean(name = "authClock")
     private Clock clock;
+    @MockitoBean
+    private BrowserSseStore browserSseStore;
+    @MockitoSpyBean
+    private RanchInvitationMapper invitationMapper;
 
     private final List<Long> ranchIds = new ArrayList<>();
     private long ranchId;
@@ -103,6 +118,13 @@ class RanchInvitationCreateControllerTest {
     @EnumSource(RanchRole.class)
     @DisplayName("OWNER 또는 MEMBER 역할로 초대하면 24시간 뒤 만료되는 레코드의 모든 필드를 반환한다")
     void 초대_생성_성공(RanchRole role) throws Exception {
+        // given
+        doAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(invitationCount(ranchId)).isEqualTo(1);
+            return null;
+        }).when(browserSseStore).sendToMember(eq(targetId), any());
+
         // when
         MvcResult result = mockMvc.perform(request(ownerId, ranchId, body(role, targetId)))
                 .andExpect(status().isCreated())
@@ -134,6 +156,7 @@ class RanchInvitationCreateControllerTest {
         assertThat(response.expiresAt()).isEqualTo(CREATED_AT.plus(VALIDITY));
         assertThat(savedInvitation(response.invitationId())).isEqualTo(response);
         assertThat(invitationCount(ranchId)).isEqualTo(1);
+        verify(browserSseStore).sendToMember(eq(targetId), any());
     }
 
     @ParameterizedTest
@@ -247,6 +270,21 @@ class RanchInvitationCreateControllerTest {
         assertThat(invitationCount(ranchId)).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT role FROM ranch_invitations WHERE ranch_id = ?",
                 String.class, ranchId)).isEqualTo("MEMBER");
+        verify(browserSseStore, never()).sendToMember(any(), any());
+    }
+
+    @Test
+    @DisplayName("초대를 저장한 뒤 작업이 롤백되면 생성 이벤트를 보내지 않는다")
+    void 초대_저장_롤백_후_이벤트_미발행() throws Exception {
+        // given
+        doThrow(new IllegalStateException("초대 응답 생성 실패"))
+                .when(invitationMapper).toCreateResDto(any(RanchInvitation.class));
+
+        // when / then
+        mockMvc.perform(request(ownerId, ranchId, body(RanchRole.MEMBER, targetId)))
+                .andExpect(status().isInternalServerError());
+        assertThat(invitationCount(ranchId)).isZero();
+        verify(browserSseStore, never()).sendToMember(any(), any());
     }
 
     @ParameterizedTest
