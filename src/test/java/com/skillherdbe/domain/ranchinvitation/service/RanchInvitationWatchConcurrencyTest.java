@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -114,7 +114,7 @@ class RanchInvitationWatchConcurrencyTest {
                 int deletingSessionId = lockHolder.get(WAIT_SECONDS, TimeUnit.SECONDS);
 
                 Future<MvcResult> watch = executor.submit(() -> mockMvc.perform(
-                        post("/api/v1/ranch-invitations/{invitationId}/watch", invitationId)
+                        patch("/api/v1/ranch-invitations/{invitationId}/watch", invitationId)
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(recipientId)))
                         .andReturn());
                 awaitRanchLockWait(watch, deletingSessionId);

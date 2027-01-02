@@ -117,7 +117,7 @@ public interface RanchReceivedInvitationControllerDocs {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                     schema = @Schema(implementation = GlobalResponse.class)))
     @SecurityRequirement(name = "bearerAuth")
-    @PostMapping("/{invitationId}/watch")
+    @PatchMapping("/{invitationId}/watch")
     ResponseEntity<GlobalResponse<RanchInvitationWatchResDto>> watchInvitation(
             @Parameter(hidden = true) @AuthenticationPrincipal Long memberId,
             @Parameter(description = "읽음 처리할 초대 ID", required = true)

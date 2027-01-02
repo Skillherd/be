@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -61,6 +62,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class RanchReceivedInvitationControllerTest {
 
     private static final String ENDPOINT = "/api/v1/ranch-invitations/me";
+    private static final String WATCH_ENDPOINT = "/api/v1/ranch-invitations/{invitationId}/watch";
     private static final String RANCH_NAME = "해커톤 프로젝트";
     private static final String RANCH_DESCRIPTION = "API와 테스트를 함께 개발합니다.";
     private static final LocalDateTime NOW = LocalDateTime.parse("2026-12-30T09:00:00.123456");
@@ -327,6 +329,34 @@ class RanchReceivedInvitationControllerTest {
         expectUnauthorized(get(ENDPOINT), "UNAUTHORIZED");
         expectUnauthorized(get(ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"), "INVALID_TOKEN");
         expectUnauthorized(get(ENDPOINT).header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken()), "EXPIRED_TOKEN");
+    }
+
+    @Test
+    @DisplayName("초대 대상이 본문 없이 읽음 처리를 반복해도 최초 읽음 시각을 유지한다")
+    void 초대_읽음_처리와_최초_시각_유지_성공() throws Exception {
+        // given
+        long invitationId = createInvitation(ranch, recipient, RanchRole.MEMBER, CREATED_AT);
+        String authorization = bearer(recipient);
+        String watchedAt = NOW.toInstant(ZoneOffset.UTC).toString();
+
+        // when
+        ResultActions first = mockMvc.perform(patch(WATCH_ENDPOINT, invitationId)
+                .header(HttpHeaders.AUTHORIZATION, authorization));
+        given(clock.instant()).willReturn(NOW.plusMinutes(1).toInstant(ZoneOffset.UTC));
+        ResultActions repeated = mockMvc.perform(patch(WATCH_ENDPOINT, invitationId)
+                .header(HttpHeaders.AUTHORIZATION, authorization));
+
+        // then
+        for (ResultActions response : List.of(first, repeated)) {
+            response.andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("SUCCESS"))
+                    .andExpect(jsonPath("$.data.invitationId").value(invitationId))
+                    .andExpect(jsonPath("$.data.isWatched").value(true))
+                    .andExpect(jsonPath("$.data.watchedAt").value(watchedAt));
+        }
+        RanchInvitation saved = invitationRepository.findById(invitationId).orElseThrow();
+        assertThat(saved.isWatched()).isTrue();
+        assertThat(saved.getWatchedAt()).isEqualTo(NOW);
     }
 
     @Test

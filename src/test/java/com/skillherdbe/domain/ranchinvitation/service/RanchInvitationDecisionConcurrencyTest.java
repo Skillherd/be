@@ -6,7 +6,7 @@ import static com.skillherdbe.domain.ranch.RanchTestFixtures.saveRanch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -248,7 +248,7 @@ class RanchInvitationDecisionConcurrencyTest {
     }
 
     private MockHttpServletRequestBuilder watchInvitation() {
-        return post(INVITATIONS + "/{invitationId}/watch", invitationId)
+        return patch(INVITATIONS + "/{invitationId}/watch", invitationId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(recipient.getId()));
     }
 
