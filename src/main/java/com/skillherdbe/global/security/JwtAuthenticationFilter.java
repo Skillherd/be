@@ -8,8 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -18,6 +18,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    public static final String ACCESS_TOKEN_EXPIRES_AT_ATTRIBUTE = "skillherd.accessTokenExpiresAt";
 
     private final JwtProvider jwtProvider;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
@@ -35,12 +37,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         try {
-            AbstractAuthenticationToken authentication =
-                    (AbstractAuthenticationToken) jwtProvider.getAuthentication(authorization.substring(7).trim());
+            JwtProvider.AccessTokenAuthentication accessToken =
+                    jwtProvider.authenticateAccessToken(authorization.substring(7).trim());
+            AbstractAuthenticationToken authentication = accessToken.authentication();
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
+            request.setAttribute(ACCESS_TOKEN_EXPIRES_AT_ATTRIBUTE, accessToken.expiresAt());
         } catch (CustomException exception) {
             SecurityContextHolder.clearContext();
             request.setAttribute(JwtAuthenticationEntryPoint.ERROR_CODE_ATTRIBUTE, exception.getErrorCode());

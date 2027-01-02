@@ -5,6 +5,7 @@ import com.skillherdbe.global.security.JwtAuthenticationEntryPoint;
 import com.skillherdbe.global.security.JwtAuthenticationFilter;
 import com.skillherdbe.global.security.JwtProvider;
 import jakarta.servlet.DispatcherType;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,6 +39,11 @@ public class SecurityConfig {
                 new JwtAuthenticationFilter(jwtProvider, authenticationEntryPoint);
         RequestMatcher exchangeRequest =
                 PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/v1/auth/exchange");
+        RequestMatcher sseRequest = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.GET, "/api/v1/ranch-invitations/events");
+        RequestMatcher authenticatedSseDispatch = request -> request.getDispatcherType() == DispatcherType.ASYNC
+                && request.getAttribute(JwtAuthenticationFilter.ACCESS_TOKEN_EXPIRES_AT_ATTRIBUTE) instanceof Instant
+                && sseRequest.matches(request);
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
@@ -57,6 +63,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler)) // JWT 인증, 권한 오류 처리
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll() // 서버가 오류를 처리하기 위해 내부적으로 실행하는 Error 디스패치 허용
+                        .requestMatchers(authenticatedSseDispatch).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // 모든 경로 OPTIONS 요청 허용. CORS 사전 요청 처리를 위한 설정
                         .requestMatchers(
                                 // Swagger 경로

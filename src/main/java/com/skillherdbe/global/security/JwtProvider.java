@@ -11,6 +11,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -97,6 +98,15 @@ public class JwtProvider {
      * @return 내부 회원 식별자와 검증된 권한을 가진 인증 객체
      */
     public Authentication getAuthentication(String token) {
+        return authenticateAccessToken(token).authentication();
+    }
+
+    /**
+     * 검증된 Access Token의 인증 정보와 만료 시각을 반환한다.
+     * @param token Bearer 접두사를 제외한 Access Token
+     * @return 인증 객체와 토큰의 만료 시각
+     */
+    public AccessTokenAuthentication authenticateAccessToken(String token) {
         try {
             Jws<Claims> signedClaims = jwtParser.parseSignedClaims(token);
             Claims claims = signedClaims.getPayload();
@@ -116,7 +126,9 @@ public class JwtProvider {
                     .map(value -> new SimpleGrantedAuthority((String) value))
                     .distinct()
                     .toList();
-            return UsernamePasswordAuthenticationToken.authenticated(userId, null, authorities);
+            return new AccessTokenAuthentication(
+                    UsernamePasswordAuthenticationToken.authenticated(userId, null, authorities),
+                    claims.getExpiration().toInstant());
         } catch (ExpiredJwtException exception) {
             throw new CustomException(CommonErrorCode.EXPIRED_TOKEN);
         } catch (JwtException | IllegalArgumentException exception) {
@@ -126,5 +138,8 @@ public class JwtProvider {
 
     private boolean isValidAuthority(String authority) {
         return authority != null && authority.matches("ROLE_[A-Z][A-Z0-9_]*");
+    }
+
+    public record AccessTokenAuthentication(UsernamePasswordAuthenticationToken authentication, Instant expiresAt) {
     }
 }
