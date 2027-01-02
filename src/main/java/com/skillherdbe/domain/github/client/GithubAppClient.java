@@ -106,7 +106,7 @@ public class GithubAppClient {
 
     public Optional<String> findLogin(String installationToken, long githubId) {
         log.debug("[GithubAppClient] GitHub 계정 조회 | findLogin() - START | githubId: {}", githubId);
-        RequestHeadersSpec<?> request = restClient.get()
+        RequestHeadersSpec<?> request = (RequestHeadersSpec<?>) restClient.get()
                 .uri("/user/{accountId}", githubId)
                 .headers(headers -> headers.setBearerAuth(installationToken));
         ResponseEntity<Account> response = exchange(request, Account.class, true);
@@ -125,7 +125,7 @@ public class GithubAppClient {
 
     public boolean hasRepositoryAccess(String installationToken, String fullName, String login, long githubId) {
         int separator = fullName.indexOf('/');
-        RequestHeadersSpec<?> request = restClient.get()
+        RequestHeadersSpec<?> request = (RequestHeadersSpec<?>) restClient.get()
                 .uri("/repos/{owner}/{repo}/collaborators/{username}/permission",
                         fullName.substring(0, separator), fullName.substring(separator + 1), login)
                 .headers(headers -> headers.setBearerAuth(installationToken));
@@ -161,7 +161,7 @@ public class GithubAppClient {
     }
 
     private <T> ResponseEntity<T> getPage(String path, String token, int page, Class<T> bodyType) {
-        RequestHeadersSpec<?> request = restClient.get()
+        RequestHeadersSpec<?> request = (RequestHeadersSpec<?>) restClient.get()
                 .uri(builder -> builder.path(path)
                         .queryParam("per_page", GITHUB_PAGE_SIZE)
                         .queryParam("page", page)
@@ -173,7 +173,7 @@ public class GithubAppClient {
     private ResponseEntity<Collaborator[]> getCollaboratorPage(
             String installationToken, String owner, String repository, int page
     ) {
-        RequestHeadersSpec<?> request = restClient.get()
+        RequestHeadersSpec<?> request = (RequestHeadersSpec<?>) restClient.get()
                 .uri(builder -> builder.path("/repos/{owner}/{repo}/collaborators")
                         .queryParam("affiliation", "direct")
                         .queryParam("per_page", GITHUB_PAGE_SIZE)
